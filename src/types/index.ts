@@ -237,6 +237,8 @@ export interface Client {
   nom: string;
   raison_sociale?: string;
   structure?: string;
+  civilite?: string;
+  reference_client?: string;
   secteur_activite?: string;
   interlocuteur?: string;
   fonction?: string;
@@ -258,6 +260,7 @@ export interface Client {
 export interface CreateClientInput {
   nom: string;
   structure?: string;
+  civilite?: string;
   secteur_activite?: string;
   interlocuteur?: string;
   fonction?: string;
