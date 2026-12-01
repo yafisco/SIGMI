@@ -67,7 +67,7 @@ CREATE POLICY Users_can_delete_ventes_with_access
     EXISTS (
       SELECT 1 FROM acces_poles
       WHERE acces_poles.user_id = auth.uid()
-      AND acces_pole.pole_id = ventes.pole
+      AND acces_poles.pole_id = ventes.pole
       AND acces_poles.peut_facturer = true
     )
     OR EXISTS (
@@ -145,7 +145,7 @@ CREATE POLICY Users_can_delete_devis_with_access
     EXISTS (
       SELECT 1 FROM acces_poles
       WHERE acces_poles.user_id = auth.uid()
-      AND acces_pole.pole_id = devis.pole
+      AND acces_poles.pole_id = devis.pole
     )
     OR EXISTS (
       SELECT 1 FROM profiles
