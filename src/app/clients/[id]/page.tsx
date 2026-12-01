@@ -228,7 +228,15 @@ export default function ClientDetailPage() {
                 <Building2 className="w-10 h-10 text-white" />
               </motion.div>
               <div className="flex-1">
-                <h2 className="text-2xl font-bold text-slate-900 mb-2">{client.nom}</h2>
+                <div className="flex items-center gap-2 mb-2">
+                  {client.civilite && (
+                    <span className="text-lg font-semibold text-[#1D4ED8]">{client.civilite}</span>
+                  )}
+                  <h2 className="text-2xl font-bold text-slate-900">{client.nom}</h2>
+                </div>
+                {client.reference_client && (
+                  <div className="text-sm text-slate-500 mb-2">Référence: {client.reference_client}</div>
+                )}
                 <div className="flex items-center gap-2">
                   <span className={`inline-flex px-3 py-1 text-sm font-medium rounded-full ${CLIENT_STATUT_COLORS[client.statut]}`}>
                     {CLIENT_STATUT_LABELS[client.statut]}

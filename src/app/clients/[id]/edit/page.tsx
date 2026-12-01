@@ -32,6 +32,7 @@ export default function EditClientPage() {
     values: client ? {
       nom: client.nom || '',
       structure: client.structure || client.nom || '',
+      civilite: client.civilite || undefined,
       secteur_activite: client.secteur_activite || '',
       interlocuteur: client.interlocuteur || '',
       fonction: client.fonction || '',
@@ -52,6 +53,7 @@ export default function EditClientPage() {
         id,
         nom: data.structure || data.nom,
         structure: data.structure || undefined,
+        civilite: data.civilite || undefined,
         secteur_activite: data.secteur_activite || undefined,
         interlocuteur: data.interlocuteur || undefined,
         fonction: data.fonction || undefined,
@@ -153,17 +155,36 @@ export default function EditClientPage() {
                 </div>
                 
                 <div className="space-y-5 relative">
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
-                      <Building2 className="w-4 h-4 text-[#1D4ED8]" />
-                      Structure (Nom de l&apos;entreprise) *
-                    </label>
-                    <input
-                      {...register('structure')}
-                      type="text"
-                      className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-all duration-300"
-                    />
-                    {errors.structure && <p className="text-red-600 text-sm mt-1">{errors.structure.message}</p>}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                        <Building2 className="w-4 h-4 text-[#1D4ED8]" />
+                        Structure (Nom de l&apos;entreprise) *
+                      </label>
+                      <input
+                        {...register('structure')}
+                        type="text"
+                        className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-all duration-300"
+                      />
+                      {errors.structure && <p className="text-red-600 text-sm mt-1">{errors.structure.message}</p>}
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                        <User className="w-4 h-4 text-[#1D4ED8]" />
+                        Civilité
+                      </label>
+                      <select
+                        {...register('civilite')}
+                        className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-all duration-300"
+                      >
+                        <option value="">Sélectionner</option>
+                        <option value="M.">M.</option>
+                        <option value="Mme">Mme</option>
+                        <option value="Dr">Dr</option>
+                        <option value="Pr">Pr</option>
+                      </select>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

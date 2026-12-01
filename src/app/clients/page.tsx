@@ -236,7 +236,15 @@ function ClientsPageContent() {
                       )}
                     </motion.div>
                     <div className="flex-1">
-                      <h3 className="text-lg font-bold text-slate-900 mb-1">{client.nom}</h3>
+                      <div className="flex items-center gap-2 mb-1">
+                        {client.civilite && (
+                          <span className="text-sm font-semibold text-[#1D4ED8]">{client.civilite}</span>
+                        )}
+                        <h3 className="text-lg font-bold text-slate-900">{client.nom}</h3>
+                      </div>
+                      {client.reference_client && (
+                        <div className="text-xs text-slate-500 mb-1">Réf: {client.reference_client}</div>
+                      )}
                       <div className="flex items-center gap-1 text-sm text-slate-600">
                         <MapPin className="w-3 h-3" />
                         {client.ville}, {client.pays}
