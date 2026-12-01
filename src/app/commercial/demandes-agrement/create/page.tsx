@@ -17,6 +17,7 @@ export default function CreateDemandeAgrementPage() {
   const [formData, setFormData] = useState({
     reference: '',
     destinataire: '',
+    cc: '',
     client_id: '',
     libelle: '',
     contenu: '',
@@ -111,9 +112,11 @@ export default function CreateDemandeAgrementPage() {
 
       const { error } = await supabase.from('demandes_agrement').insert({
         libelle: libelleFinal,
+        destinataire: formData.destinataire,
+        cc: formData.cc,
         client_id: formData.client_id,
         decision: formData.contenu,
-        statut: 'soumise',
+        statut: 'Soumise',
       });
 
       if (error) throw error;
@@ -180,6 +183,16 @@ export default function CreateDemandeAgrementPage() {
                     onChange={(e) => setFormData({ ...formData, destinataire: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
                     placeholder="Ex: Monsieur le Directeur Général"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">CC (Copie carbone)</label>
+                  <input
+                    type="text"
+                    value={formData.cc}
+                    onChange={(e) => setFormData({ ...formData, cc: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                    placeholder="Emails séparés par des virgules"
                   />
                 </div>
                 <div>
