@@ -41,6 +41,33 @@ export interface Profile {
   updated_at: string;
 }
 
+// Informations légales de l'entreprise (table entreprise)
+export interface Entreprise {
+  id: string;
+  nom: string;
+  slogan?: string | null;
+  adresse?: string | null;
+  ville?: string | null;
+  pays?: string | null;
+  ninea?: string | null;
+  rccm?: string | null;
+  telephone?: string | null;
+  email?: string | null;
+  site_web?: string | null;
+  logo_url?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// Accès par pôle (table acces_poles)
+export interface AccesPole {
+  id: string;
+  user_id: string;
+  pole_id: string;
+  peut_facturer: boolean;
+  created_at: string;
+}
+
 export type ProjectStatus ='planifié' | 'en cours' | 'en pause' | 'terminé' | 'annulé';
 export type ProjectPriority = 'basse' | 'moyenne' | 'haute' | 'critique';
 

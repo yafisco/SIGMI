@@ -105,7 +105,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: '/gestion-commerciale/fournisseurs', label: 'Fournisseurs', icon: Truck, roles: ['direction_generale', 'commercial', 'responsable_pole', 'back_office'] },
       { href: '/gestion-commerciale/stocks', label: 'Stocks', icon: Warehouse, roles: ['direction_generale', 'commercial', 'responsable_pole', 'back_office'] },
       { href: '/gestion-commerciale/devis', label: 'Devis', icon: FileText, roles: ['direction_generale', 'commercial', 'responsable_pole'] },
-      { href: '/gestion-commerciale/ventes', label: 'Ventes', icon: ShoppingBag, roles: ['direction_generale', 'commercial', 'responsable_pole'] },
+      { href: '/gestion-commerciale/ventes', label: 'Facturation', icon: Receipt, roles: ['direction_generale', 'commercial', 'responsable_pole'] },
     ],
   },
   {
