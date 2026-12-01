@@ -49,8 +49,3 @@ ALTER TABLE fournisseurs ADD COLUMN IF NOT EXISTS conditions_paiement VARCHAR(10
 
 -- Commentaire
 COMMENT ON COLUMN fournisseurs.conditions_paiement IS 'Conditions de paiement (ex: 30 jours, 45 jours, à réception)';
-
--- Mettre à jour produits : remplacer price par prix_fcfa
--- Note : la colonne prix_fcfa a déjà été ajoutée dans une migration précédente
--- Cette migration s'assure que les données sont migrées
-UPDATE produits SET prix_fcfa = price WHERE prix_fcfa IS NULL AND price IS NOT NULL;

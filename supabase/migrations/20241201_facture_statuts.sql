@@ -41,10 +41,8 @@ ALTER TABLE ventes ADD COLUMN IF NOT EXISTS montant_paye INTEGER DEFAULT 0;
 -- Commentaire
 COMMENT ON COLUMN ventes.montant_paye IS 'Montant déjà payé sur la facture';
 
--- Devise FCFA (changer de price en prix_fcfa dans produits)
+-- Devise FCFA (ajouter colonne prix_fcfa dans produits)
 ALTER TABLE produits ADD COLUMN IF NOT EXISTS prix_fcfa INTEGER;
-UPDATE produits SET prix_fcfa = price WHERE prix_fcfa IS NULL AND price IS NOT NULL;
--- Note : la colonne price sera supprimée plus tard après migration
 
 -- Commentaire
 COMMENT ON COLUMN produits.prix_fcfa IS 'Prix du produit en FCFA (sans centimes)';
