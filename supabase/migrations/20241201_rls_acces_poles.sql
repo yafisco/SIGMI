@@ -1,5 +1,13 @@
 -- Mettre à jour les politiques RLS pour utiliser la table acces_poles
 
+-- Ajouter la colonne pole dans la table ventes si elle n'existe pas
+ALTER TABLE ventes ADD COLUMN IF NOT EXISTS pole VARCHAR(50);
+COMMENT ON COLUMN ventes.pole IS 'Pôle d''activité de la vente (ingénierie informatique, génie civil et BTP, etc.)';
+
+-- Ajouter la colonne pole dans la table devis si elle n'existe pas
+ALTER TABLE devis ADD COLUMN IF NOT EXISTS pole VARCHAR(50);
+COMMENT ON COLUMN devis.pole IS 'Pôle d''activité du devis (ingénierie informatique, génie civil et BTP, etc.)';
+
 -- Facturation : L'utilisateur peut voir/modifier seulement ses pôles autorisés
 DROP POLICY IF EXISTS Users_can_view_ventes ON ventes;
 DROP POLICY IF EXISTS Users_can_insert_ventes ON ventes;
