@@ -12,7 +12,15 @@ CREATE TABLE IF NOT EXISTS mouvements_stock (
 );
 
 -- Ajouter des contraintes de type de mouvement
-ALTER TABLE mouvements_stock ADD CONSTRAINT check_type_mouvement CHECK (type_mouvement IN ('entrée', 'sortie', 'ajustement'));
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'check_type_mouvement'
+  ) THEN
+    ALTER TABLE mouvements_stock ADD CONSTRAINT check_type_mouvement CHECK (type_mouvement IN ('entrée', 'sortie', 'ajustement'));
+  END IF;
+END $$;
 
 -- Commentaires
 COMMENT ON TABLE mouvements_stock IS 'Mouvements de stock : entrées, sorties et ajustements';
