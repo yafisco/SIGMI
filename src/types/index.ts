@@ -77,6 +77,7 @@ export interface Collaborateur {
   date_embauche: string;
   actif: boolean;
   photo_url?: string;
+  fonction?: string;
   created_at: string;
   updated_at: string;
 }

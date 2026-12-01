@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { APP_ROLE_LABELS, APP_ROLE_OPTIONS, POLE_OPTIONS, SWEETALERT_CONFIG } from '@/lib/constants';
 import type { AppRole, Pole, Profile } from '@/types';
 import { createUser, setActif, updateRoleEtPole, type ActionResult } from './actions';
+import { formatName } from '@/lib/utils/formatting';
 
 const POLES = POLE_OPTIONS.filter((p) => p.value !== 'transversal');
 
@@ -37,12 +38,13 @@ async function notify(result: ActionResult) {
 function LigneUtilisateur({ profile, isMe }: { profile: Profile; isMe: boolean }) {
   const [role, setRole] = useState<AppRole>(profile.role);
   const [pole, setPole] = useState<string>(profile.pole ?? '');
+  const [fonctionUser, setFonctionUser] = useState<string>(profile.fonction || '');
   const [pending, startTransition] = useTransition();
-  const changed = role !== profile.role || pole !== (profile.pole ?? '');
+  const changed = role !== profile.role || pole !== (profile.pole ?? '') || fonctionUser !== (profile.fonction || '');
 
   const save = () =>
     startTransition(async () => {
-      await notify(await updateRoleEtPole(profile.id, { role, pole: pole || null }));
+      await notify(await updateRoleEtPole(profile.id, { role, pole: pole || null, fonction: fonctionUser || undefined }));
     });
 
   const toggleActif = () =>
@@ -50,8 +52,8 @@ function LigneUtilisateur({ profile, isMe }: { profile: Profile; isMe: boolean }
       const confirm = await Swal.fire({
         title: profile.actif ? 'Désactiver ce compte ?' : 'Réactiver ce compte ?',
         text: profile.actif
-          ? `${profile.prenom} ${profile.nom} ne pourra plus se connecter ni accéder aux données.`
-          : `${profile.prenom} ${profile.nom} pourra de nouveau se connecter.`,
+          ? `${formatName(profile.prenom || '')} ${formatName(profile.nom || '')} ne pourra plus se connecter ni accéder aux données.`
+          : `${formatName(profile.prenom || '')} ${formatName(profile.nom || '')} pourra de nouveau se connecter.`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: profile.actif ? 'Désactiver' : 'Réactiver',
@@ -67,10 +69,20 @@ function LigneUtilisateur({ profile, isMe }: { profile: Profile; isMe: boolean }
     <tr className={`border-t border-slate-100 ${profile.actif ? '' : 'bg-slate-50 text-slate-400'}`}>
       <td className="px-4 py-3">
         <p className="font-semibold text-slate-900">
-          {profile.prenom} {profile.nom} {isMe && <span className="text-xs text-[#D4AF37]">(vous)</span>}
+          {formatName(profile.prenom || '')} {formatName(profile.nom || '')} {isMe && <span className="text-xs text-[#D4AF37]">(vous)</span>}
         </p>
         <p className="text-xs text-slate-500">{profile.email}</p>
         {profile.fonction && <p className="text-xs text-slate-500">{profile.fonction}</p>}
+      </td>
+      <td className="px-4 py-3">
+        <input
+          type="text"
+          value={fonctionUser}
+          onChange={(e) => setFonctionUser(e.target.value)}
+          placeholder="Fonction"
+          className={inputClass}
+          disabled={pending}
+        />
       </td>
       <td className="px-4 py-3">
         <select value={role} onChange={(e) => setRole(e.target.value as AppRole)} className={inputClass} disabled={pending}>
@@ -194,6 +206,7 @@ export default function UtilisateursClient({ profiles, currentUserId }: { profil
             <thead>
               <tr className="text-left text-slate-500">
                 <th className="px-4 py-2 font-medium">Personne</th>
+                <th className="px-4 py-2 font-medium">Fonction</th>
                 <th className="px-4 py-2 font-medium">Rôle</th>
                 <th className="px-4 py-2 font-medium">Pôle</th>
                 <th className="px-4 py-2 font-medium">Statut</th>

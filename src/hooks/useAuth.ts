@@ -12,6 +12,7 @@ export interface User {
   prenom: string;
   role: AppRole;
   pole: Pole | null;
+  fonction?: string | null;
   // Compatibilité avec les pages qui filtrent sur une liste de pôles
   poles: Pole[];
   // Gestion des comptes et des rôles (/admin/utilisateurs)
@@ -59,6 +60,7 @@ export function useAuth() {
           prenom: profile.prenom,
           role: profile.role,
           pole: profile.pole,
+          fonction: profile.fonction,
           poles: profile.pole ? [profile.pole] : [],
           isAdmin: profile.role === 'admin',
           canSeeAllPoles: profile.role === 'direction_generale',

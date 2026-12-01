@@ -7,6 +7,7 @@ import { LogOut, Menu, X, ChevronDown, ChevronRight, Building2, Bell } from 'luc
 import { useAuth } from '@/hooks/useAuth';
 import { getVisibleSections, type NavSection, type NavItem } from '@/lib/navigation';
 import { useNotificationContext } from '@/contexts/NotificationContext';
+import { formatName } from '@/lib/utils/formatting';
 
 function SectionGroup({
   section,
@@ -147,10 +148,10 @@ export default function AppSidebar() {
       <div className="px-5 py-3 border-b border-white/10 flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-white truncate">
-            {user.prenom?.charAt(0).toUpperCase() + user.prenom?.slice(1)} {user.nom?.charAt(0).toUpperCase() + user.nom?.slice(1)}
+            {formatName(user.prenom || '')} {formatName(user.nom || '')}
           </p>
-          <p className="text-xs text-[#D4AF37]/80 capitalize">
-            {user.role === 'commercial' ? 'Assistante Commerciale et Marketing' : user.role.replace(/_/g, ' ')}
+          <p className="text-xs text-[#D4AF37]/80">
+            {user.fonction || (user.role === 'commercial' ? 'Assistante Commerciale et Marketing' : user.role.replace(/_/g, ' '))}
           </p>
         </div>
         <Link href="/notifications" className="relative">

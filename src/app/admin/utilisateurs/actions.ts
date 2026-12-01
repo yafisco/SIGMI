@@ -19,6 +19,7 @@ const roleEtPoleSchema = z
   .object({
     role: z.enum(ROLES),
     pole: z.enum(POLES).nullable(),
+    fonction: z.string().trim().max(100).optional(),
   })
   .refine((v) => v.role !== 'responsable_pole' || v.pole !== null, {
     message: 'Un responsable de pôle doit être rattaché à un pôle',
@@ -125,7 +126,7 @@ export async function updateRoleEtPole(
 
   const parsed = roleEtPoleSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
-  const { role, pole } = parsed.data;
+  const { role, pole, fonction } = parsed.data;
 
   if (profileId === me.id && role !== 'admin') {
     return { ok: false, error: 'Vous ne pouvez pas retirer votre propre rôle administrateur' };
@@ -134,7 +135,7 @@ export async function updateRoleEtPole(
   const admin = createAdminClient();
   const { data: updated, error } = await admin
     .from('profiles')
-    .update({ role, pole })
+    .update({ role, pole, fonction })
     .eq('id', profileId)
     .select('collaborateur_id')
     .single();
@@ -146,7 +147,7 @@ export async function updateRoleEtPole(
   }
 
   revalidatePath('/admin/utilisateurs');
-  return { ok: true, message: 'Rôle et pôle mis à jour' };
+  return { ok: true, message: 'Rôle, pôle et fonction mis à jour' };
 }
 
 export async function setActif(profileId: string, actif: boolean): Promise<ActionResult> {
