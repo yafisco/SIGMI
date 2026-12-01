@@ -1,5 +1,8 @@
 -- Créer la table mouvements_stock pour gérer les entrées, sorties et ajustements
-CREATE TABLE IF NOT EXISTS mouvements_stock (
+-- Si la table existe déjà avec une structure différente, la recréer
+DROP TABLE IF EXISTS mouvements_stock CASCADE;
+
+CREATE TABLE mouvements_stock (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   produit_id UUID REFERENCES produits(id) ON DELETE CASCADE,
   type_mouvement VARCHAR(50) NOT NULL,
@@ -12,15 +15,7 @@ CREATE TABLE IF NOT EXISTS mouvements_stock (
 );
 
 -- Ajouter des contraintes de type de mouvement
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'check_type_mouvement'
-  ) THEN
-    ALTER TABLE mouvements_stock ADD CONSTRAINT check_type_mouvement CHECK (type_mouvement IN ('entrée', 'sortie', 'ajustement'));
-  END IF;
-END $$;
+ALTER TABLE mouvements_stock ADD CONSTRAINT check_type_mouvement CHECK (type_mouvement IN ('entrée', 'sortie', 'ajustement'));
 
 -- Commentaires
 COMMENT ON TABLE mouvements_stock IS 'Mouvements de stock : entrées, sorties et ajustements';
