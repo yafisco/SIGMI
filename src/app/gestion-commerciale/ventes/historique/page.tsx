@@ -5,16 +5,19 @@ import { motion } from 'framer-motion';
 import { ShoppingCart, Search, Filter, ArrowLeft, Edit, Receipt, Trash2, DollarSign, TrendingUp, Calendar, BarChart3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
+import PoleSelector from '@/components/PoleSelector';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { errorMessage } from '@/lib/utils/errorHandler';
+import type { Pole } from '@/types';
 
 export default function VentesHistoriquePage() {
   const [ventes, setVentes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedPole, setSelectedPole] = useState<Pole | 'all' | null>('all');
 
   useEffect(() => {
     async function fetchVentes() {
@@ -25,10 +28,14 @@ export default function VentesHistoriquePage() {
     fetchVentes();
   }, []);
 
-  const filteredVentes = ventes.filter(v =>
-    v.numero.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (v.client_nom && v.client_nom.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredVentes = ventes.filter(v => {
+    const matchesSearch = v.numero.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (v.client_nom && v.client_nom.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    const matchesPole = selectedPole === 'all' || v.pole === selectedPole;
+    
+    return matchesSearch && matchesPole;
+  });
 
   // Calcul des métriques
   const totalCA = ventes.reduce((sum, v) => sum + (v.total || 0), 0);
@@ -47,7 +54,7 @@ export default function VentesHistoriquePage() {
   const handleDelete = async (id: string, numero: string) => {
     const result = await Swal.fire({
       title: 'Êtes-vous sûr ?',
-      text: `Vous êtes sur le point de supprimer la vente "${numero}". Cette action est irréversible !`,
+      text: `Vous êtes sur le point de supprimer la facture "${numero}". Cette action est irréversible !`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
@@ -73,7 +80,7 @@ export default function VentesHistoriquePage() {
 
         await Swal.fire({
           title: 'Supprimé !',
-          text: 'La vente a été supprimée avec succès.',
+          text: 'La facture a été supprimée avec succès.',
           icon: 'success',
           confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
@@ -81,7 +88,7 @@ export default function VentesHistoriquePage() {
       } catch (err) {
         await Swal.fire({
           title: 'Erreur',
-          text: errorMessage(err, 'Erreur lors de la suppression de la vente'),
+          text: errorMessage(err, 'Erreur lors de la suppression de la facture'),
           icon: 'error',
           confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
@@ -93,8 +100,8 @@ export default function VentesHistoriquePage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
       <PageHeader
-        title="Historique des Ventes"
-        description="Consultation et gestion des ventes enregistrées"
+        title="Historique des Factures"
+        description="Consultation et gestion des factures enregistrées"
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -121,7 +128,7 @@ export default function VentesHistoriquePage() {
           <Link href="/gestion-commerciale/ventes/create">
             <Button className="bg-gradient-to-r from-[#D4AF37] to-[#B89B6E] text-[#1D4ED8]">
               <ShoppingCart className="w-4 h-4 mr-2" />
-              Nouvelle vente
+              Nouvelle facture
             </Button>
           </Link>
           <div className="flex-1">
@@ -129,13 +136,14 @@ export default function VentesHistoriquePage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Rechercher une vente..."
+                placeholder="Rechercher une facture..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               />
             </div>
           </div>
+          <PoleSelector selectedPole={selectedPole} onPoleChange={setSelectedPole} />
           <Button variant="outline">
             <Filter className="w-4 h-4 mr-2" />
             Filtrer
@@ -218,7 +226,7 @@ export default function VentesHistoriquePage() {
         >
           <div className="p-6 border-b border-slate-200">
             <h3 className="text-xl font-bold text-slate-900">
-              Liste des ventes ({filteredVentes.length})
+              Liste des factures ({filteredVentes.length})
             </h3>
           </div>
 
@@ -229,7 +237,7 @@ export default function VentesHistoriquePage() {
               <table className="w-full">
                 <thead className="bg-slate-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">N° Vente</th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">N° Facture</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Client</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Date</th>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Mode paiement</th>
