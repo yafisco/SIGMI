@@ -34,8 +34,10 @@ function CreateDevisPageContent() {
     conditions_paiement: 'comptant',
     remise_globale: 0,
     remise_globale_type: 'montant',
+    tva_active: false,
     notes_client: '',
     notes_internes: '',
+    signature: '',
   });
   const [lignes, setLignes] = useState<LigneDevis[]>([]);
   const [loading, setLoading] = useState(false);
@@ -106,11 +108,6 @@ function CreateDevisPageContent() {
     setLignes([...lignes, { designation: '', quantite: 1, prix_unitaire: 0, unite: 'pièce' }]);
   };
 
-  const duplicateLigne = (index: number) => {
-    const ligneToDuplicate = lignes[index];
-    setLignes([...lignes, { ...ligneToDuplicate }]);
-  };
-
   const removeLigne = (index: number) => {
     setLignes(lignes.filter((_, i) => i !== index));
   };
@@ -132,7 +129,7 @@ function CreateDevisPageContent() {
     : formData.remise_globale;
 
   const totalHTApresRemise = Math.max(0, totalHT - remiseGlobale);
-  const tva = totalHTApresRemise * 0.18;
+  const tva = formData.tva_active ? totalHTApresRemise * 0.18 : 0;
   const totalTTC = totalHTApresRemise + tva;
 
   const nombreEnLettres = (montant: number): string => {
@@ -383,7 +380,7 @@ function CreateDevisPageContent() {
                 <h3 className="text-xl font-bold text-slate-900">Lignes du devis</h3>
                 <Button type="button" onClick={addLigne} variant="outline" size="sm">
                   <Plus className="w-4 h-4 mr-2" />
-                  Ajouter une ligne
+                  + Ajouter un produit
                 </Button>
               </div>
 
@@ -484,11 +481,6 @@ function CreateDevisPageContent() {
                         </div>
                       </div>
                       <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-200">
-                        <div className="flex gap-2">
-                          <Button type="button" variant="outline" size="sm" onClick={() => duplicateLigne(index)}>
-                            Dupliquer
-                          </Button>
-                        </div>
                         <div className="flex items-center gap-4">
                           <p className="text-sm font-bold text-slate-900">
                             {((ligne.quantite * ligne.prix_unitaire) * (1 - ((ligne.remise || 0) / 100))).toLocaleString('fr-FR')} FCFA
@@ -530,12 +522,14 @@ function CreateDevisPageContent() {
                   <span>Total HT</span>
                   <span>{totalHTApresRemise.toLocaleString('fr-FR')} FCFA</span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>TVA (18%)</span>
-                  <span>{tva.toLocaleString('fr-FR')} FCFA</span>
-                </div>
+                {formData.tva_active && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>TVA (18%)</span>
+                    <span>{tva.toLocaleString('fr-FR')} FCFA</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-2xl font-bold text-slate-900 pt-3 border-t border-slate-200">
-                  <span>Total TTC</span>
+                  <span>Total {formData.tva_active ? 'TTC' : 'HT'}</span>
                   <span>{totalTTC.toLocaleString('fr-FR')} FCFA</span>
                 </div>
                 <div className="text-sm text-slate-500 italic">
@@ -552,13 +546,32 @@ function CreateDevisPageContent() {
                 className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl mb-4"
               >
                 <option value="comptant">Comptant</option>
+                <option value="acompte">Acompte</option>
                 <option value="30j">30 jours</option>
                 <option value="45j">45 jours</option>
-                <option value="60j">60 jours</option>
-                <option value="90j">90 jours</option>
-                <option value="acompte50">Acompte 50%</option>
-                <option value="acompte30">Acompte 30%</option>
               </select>
+
+              <div className="flex items-center gap-2 mb-4">
+                <input
+                  type="checkbox"
+                  id="tva-active"
+                  checked={formData.tva_active}
+                  onChange={(e) => setFormData({ ...formData, tva_active: e.target.checked })}
+                  className="w-4 h-4 text-[#1D4ED8] border-slate-300 rounded"
+                />
+                <label htmlFor="tva-active" className="text-sm font-semibold text-slate-700">
+                  Activer TVA 18%
+                </label>
+              </div>
+
+              <label className="block text-sm font-semibold text-slate-700 mb-2">Signature numérique</label>
+              <input
+                type="text"
+                value={formData.signature}
+                onChange={(e) => setFormData({ ...formData, signature: e.target.value })}
+                className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl mb-4"
+                placeholder="Nom du signataire (optionnel)"
+              />
 
               <label className="block text-sm font-semibold text-slate-700 mb-2">Notes client (visibles sur PDF)</label>
               <textarea
