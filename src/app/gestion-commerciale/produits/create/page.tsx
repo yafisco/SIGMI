@@ -17,7 +17,7 @@ function CreateProduitPageContent() {
     reference: '',
     designation: '',
     description: '',
-    prix_unitaire: '',
+    prix_fcfa: '',
     unite_mesure: 'unité',
     fournisseur_id: '',
     pole: '',
@@ -105,7 +105,7 @@ function CreateProduitPageContent() {
         reference: formData.reference,
         designation: formData.designation,
         description: formData.description,
-        prix_unitaire: parseFloat(formData.prix_unitaire),
+        prix_fcfa: parseInt(formData.prix_fcfa),
         unite_mesure: formData.unite_mesure,
         fournisseur_id: formData.fournisseur_id || null,
         pole: formData.pole || null,
@@ -255,12 +255,12 @@ function CreateProduitPageContent() {
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
                       <DollarSign className="w-4 h-4 text-[#1D4ED8]" />
-                      Prix unitaire (FCFA) *
+                      Prix FCFA *
                     </label>
                     <input
                       type="number"
-                      value={formData.prix_unitaire}
-                      onChange={(e) => setFormData({ ...formData, prix_unitaire: e.target.value })}
+                      value={formData.prix_fcfa}
+                      onChange={(e) => setFormData({ ...formData, prix_fcfa: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] transition-all hover:border-slate-300 text-slate-900 bg-white"
                       placeholder="50000"
                       required

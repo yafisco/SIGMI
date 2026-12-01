@@ -14,10 +14,10 @@ function CreateMouvementPageContent() {
   const from = searchParams.get('from') || '';
   const [formData, setFormData] = useState({
     produit_id: '',
-    type: 'entree',
+    type_mouvement: 'entrée',
     quantite: '',
-    source: 'ajustement',
-    notes: '',
+    motif: '',
+    reference: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -42,15 +42,29 @@ function CreateMouvementPageContent() {
     setError('');
 
     try {
+      const quantiteValue = parseInt(formData.quantite);
+      let quantite = quantiteValue;
+
+      // Pour les sorties, stocker une valeur négative
+      if (formData.type_mouvement === 'sortie') {
+        quantite = -Math.abs(quantiteValue);
+      }
+
       const { error } = await supabase.from('mouvements_stock').insert({
         produit_id: formData.produit_id,
-        type: formData.type,
-        quantite: parseInt(formData.quantite),
-        source: formData.source,
-        notes: formData.notes,
+        type_mouvement: formData.type_mouvement,
+        quantite,
+        motif: formData.motif,
+        reference: formData.reference,
       });
 
       if (error) throw error;
+
+      // Mettre à jour le stock actuel du produit
+      const { data: currentStock } = await supabase.from('produits').select('stock_actuel').eq('id', formData.produit_id).single();
+      const newStock = (currentStock?.stock_actuel || 0) + quantite;
+      await supabase.from('produits').update({ stock_actuel: newStock }).eq('id', formData.produit_id);
+
       router.push(getBackLink());
     } catch (err) {
       setError(errorMessage(err, 'Erreur lors de la création du mouvement'));
@@ -98,48 +112,48 @@ function CreateMouvementPageContent() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">Type *</label>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Type de mouvement *</label>
                     <select
-                      value={formData.type}
-                      onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                      value={formData.type_mouvement}
+                      onChange={(e) => setFormData({ ...formData, type_mouvement: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
                       required
                     >
-                      <option value="entree">Entrée</option>
+                      <option value="entrée">Entrée</option>
                       <option value="sortie">Sortie</option>
                       <option value="ajustement">Ajustement</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-2">Source</label>
-                    <select
-                      value={formData.source}
-                      onChange={(e) => setFormData({ ...formData, source: e.target.value })}
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Quantité *</label>
+                    <input
+                      type="number"
+                      value={formData.quantite}
+                      onChange={(e) => setFormData({ ...formData, quantite: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                    >
-                      <option value="ajustement">Ajustement</option>
-                      <option value="achat">Achat</option>
-                      <option value="vente">Vente</option>
-                    </select>
+                      min="1"
+                      required
+                    />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">Quantité *</label>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Motif</label>
                   <input
-                    type="number"
-                    value={formData.quantite}
-                    onChange={(e) => setFormData({ ...formData, quantite: e.target.value })}
+                    type="text"
+                    value={formData.motif}
+                    onChange={(e) => setFormData({ ...formData, motif: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                    required
+                    placeholder="Ex: Réception, Vente, Casse, Correction..."
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">Notes</label>
-                  <textarea
-                    value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Référence document</label>
+                  <input
+                    type="text"
+                    value={formData.reference}
+                    onChange={(e) => setFormData({ ...formData, reference: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                    rows={3}
+                    placeholder="Ex: N° BL, N° Facture..."
                   />
                 </div>
               </div>
