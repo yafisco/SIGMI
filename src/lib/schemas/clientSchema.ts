@@ -7,6 +7,7 @@ import { ClientStatut } from '@/types';
 export const clientSchema = z.object({
   nom: z.string().optional(),
   structure: z.string().min(1, 'La structure (nom de l\'entreprise) est requise'),
+  civilite: z.enum(['M.', 'Mme', 'Dr', 'Pr']).optional(),
   secteur_activite: z.string().optional(),
   interlocuteur: z.string().optional(),
   fonction: z.string().optional(),
@@ -19,6 +20,7 @@ export const clientSchema = z.object({
   statut: z.enum(['prospect', 'client', 'inactif', 'bloqué'] as const),
   assigned_to: z.string().uuid().optional().or(z.literal('')),
   logo_url: z.string().optional(),
+  reference_client: z.string().optional(),
 });
 
 export type ClientFormData = z.infer<typeof clientSchema>;
