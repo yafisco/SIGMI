@@ -44,10 +44,12 @@ export default function EditClientPage() {
       nombre_employes: client.nombre_employes,
       statut: client.statut,
       assigned_to: client.assigned_to || '',
+      logo_url: client.logo_url || '',
+      reference_client: client.reference_client || '',
     } : undefined,
   });
 
-  const onSubmit = async (data: ClientFormData) => {
+  const onSubmit = async (data: any) => {
     try {
       await clientsService.update({
         id,

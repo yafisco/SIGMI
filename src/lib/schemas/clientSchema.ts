@@ -7,7 +7,7 @@ import { ClientStatut } from '@/types';
 export const clientSchema = z.object({
   nom: z.string().optional(),
   structure: z.string().min(1, 'La structure (nom de l\'entreprise) est requise'),
-  civilite: z.enum(['M.', 'Mme', 'Dr', 'Pr']).optional(),
+  civilite: z.string().optional(),
   secteur_activite: z.string().optional(),
   interlocuteur: z.string().optional(),
   fonction: z.string().optional(),
