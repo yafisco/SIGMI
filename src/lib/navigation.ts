@@ -66,6 +66,7 @@ export const NAV_SECTIONS: NavSection[] = [
     roles: ROLES_METIER,
     items: [
       { href: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard, roles: ROLES_METIER },
+      { href: '/dashboard-dg', label: 'Tableau de bord DG', icon: LayoutDashboard, roles: ['direction_generale'] },
     ],
   },
   {

@@ -7,5 +7,5 @@ COMMENT ON COLUMN demandes_agrement.cc IS 'Adresses email en copie carbone (CC),
 -- Supprimer l'ancienne contrainte si elle existe
 ALTER TABLE demandes_agrement DROP CONSTRAINT IF EXISTS check_statut_agrement;
 
--- Ajouter la nouvelle contrainte de statut avec des minuscules (pour correspondre à l'enum)
-ALTER TABLE demandes_agrement ADD CONSTRAINT check_statut_agrement CHECK (statut IN ('soumise', 'en examen', 'approuvée', 'refusée'));
+-- Ajouter la nouvelle contrainte de statut avec des valeurs sans espaces (compatibles avec l'enum)
+ALTER TABLE demandes_agrement ADD CONSTRAINT check_statut_agrement CHECK (statut IN ('soumise', 'en_examen', 'approuvee', 'refusee'));
