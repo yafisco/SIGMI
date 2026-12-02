@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { emailService } from '@/lib/services/emailService';
 
 interface DemandeAgrement {
   id: string;
@@ -184,10 +185,22 @@ export default function DemandesAgrementPage() {
           allowOutsideClick: false,
         });
 
-        // Simuler l'envoi d'email avec un timeout
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        // Envoyer l'email réel
+        await emailService.sendEmail({
+          to: email,
+          subject: `Demande d'agrément : ${demande.libelle}`,
+          html: `
+            <h2>Demande d'agrément</h2>
+            <p><strong>Libellé :</strong> ${demande.libelle}</p>
+            <p><strong>Statut :</strong> ${demande.statut}</p>
+            <p><strong>Référence :</strong> ${demande.reference || 'N/A'}</p>
+            <p><strong>Pôle :</strong> ${demande.pole}</p>
+            <br>
+            <p>Veuillez trouver ci-joint les détails de la demande d'agrément.</p>
+          `,
+          text: `Demande d'agrément : ${demande.libelle}`,
+        });
 
-        // Fermer le modal de chargement
         await Swal.close();
 
         await Swal.fire({
@@ -201,7 +214,7 @@ export default function DemandesAgrementPage() {
         await Swal.close();
         await Swal.fire({
           title: 'Erreur',
-          text: 'Erreur lors de l\'envoi de l\'email',
+          text: 'Erreur lors de l\'envoi de l\'email. Vérifiez votre configuration email.',
           icon: 'error',
           confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,

@@ -11,6 +11,7 @@ import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
 import { generateWordDocument } from '@/lib/utils/wordTemplate';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
+import { emailService } from '@/lib/services/emailService';
 
 export default function DemandeAgrementDetailPage() {
   const params = useParams();
@@ -126,7 +127,12 @@ export default function DemandeAgrementDetailPage() {
           allowOutsideClick: false,
         });
 
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await emailService.sendEmail({
+          to: email,
+          subject: `Demande d'agrément : ${demande.libelle}`,
+          html: `<h2>Demande d'agrément</h2><p><strong>Libellé :</strong> ${demande.libelle}</p><p><strong>Statut :</strong> ${demande.statut}</p>`,
+          text: `Demande d'agrément : ${demande.libelle}`,
+        });
 
         await Swal.close();
 
@@ -141,7 +147,7 @@ export default function DemandeAgrementDetailPage() {
         await Swal.close();
         await Swal.fire({
           title: 'Erreur',
-          text: 'Erreur lors de l\'envoi de l\'email',
+          text: 'Erreur lors de l\'envoi de l\'email. Vérifiez votre configuration email.',
           icon: 'error',
           confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
