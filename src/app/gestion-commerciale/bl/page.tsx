@@ -17,7 +17,7 @@ interface BL {
   client_nom?: string;
   date: string;
   total: number;
-  statut: 'brouillon' | 'en_cours' | 'livré' | 'annulé';
+  statut: 'brouillon' | 'en_cours' | 'livre' | 'annule';
   created_at: string;
 }
 
@@ -25,7 +25,7 @@ export default function BLPage() {
   const [bls, setBLs] = useState<BL[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatut, setFilterStatut = useState<'all' | 'brouillon' | 'en_cours' | 'livré' | 'annulé'>('all');
+  const [filterStatut, setFilterStatut] = useState<'all' | 'brouillon' | 'en_cours' | 'livre' | 'annule'>('all');
 
   useEffect(() => {
     async function fetchBLs() {
@@ -48,9 +48,9 @@ export default function BLPage() {
 
   const getStatutBadge = (statut: string) => {
     switch (statut) {
-      case 'livré':
+      case 'livre':
         return { color: 'bg-green-100 text-green-700', icon: CheckCircle, label: 'Livré' };
-      case 'annulé':
+      case 'annule':
         return { color: 'bg-red-100 text-red-700', icon: XCircle, label: 'Annulé' };
       case 'en_cours':
         return { color: 'bg-amber-100 text-amber-700', icon: Clock, label: 'En cours' };
@@ -63,8 +63,8 @@ export default function BLPage() {
 
   const handleDelete = async (id: string, numero: string) => {
     const result = await Swal.fire({
-      title: 'Êtes-vous sûr ?',
-      text: `Vous êtes sur le point de supprimer le BL "${numero}". Cette action est irréversible !`,
+      title: 'Etes-vous sur ?',
+      text: `Vous etes sur le point de supprimer le BL "${numero}". Cette action est irreversible !`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
@@ -79,8 +79,8 @@ export default function BLPage() {
         await supabase.from('bons_livraison').delete().eq('id', id);
         setBLs(bls.filter(bl => bl.id !== id));
         await Swal.fire({
-          title: 'Supprimé !',
-          text: 'Le BL a été supprimé avec succès.',
+          title: 'Supprime !',
+          text: 'Le BL a ete supprime avec succes.',
           icon: 'success',
           confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
@@ -104,8 +104,8 @@ export default function BLPage() {
       inputOptions: {
         'brouillon': 'Brouillon',
         'en_cours': 'En cours',
-        'livré': 'Livré',
-        'annulé': 'Annulé',
+        'livre': 'Livré',
+        'annule': 'Annulé',
       },
       inputValue: bl.statut,
       showCancelButton: true,
@@ -121,8 +121,8 @@ export default function BLPage() {
         await supabase.from('bons_livraison').update({ statut }).eq('id', bl.id);
         setBLs(bls.map(b => b.id === bl.id ? { ...b, statut } : b));
         await Swal.fire({
-          title: 'Modifié !',
-          text: 'Le statut du BL a été modifié avec succès.',
+          title: 'Modifie !',
+          text: 'Le statut du BL a ete modifie avec succes.',
           icon: 'success',
           confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
@@ -158,13 +158,12 @@ export default function BLPage() {
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
       <PageHeader
         title="Bordereaux de Livraison"
-        description="Gérez les bons de livraison de GROUP MI"
+        description="Gerez les bons de livraison de GROUP MI"
         actionHref="/gestion-commerciale/bl/create"
         actionLabel="Nouveau BL"
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Filtres et recherche */}
         <div className="bg-white rounded-2xl p-6 shadow-lg border border-slate-200 mb-6">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
@@ -188,14 +187,13 @@ export default function BLPage() {
                 <option value="all">Tous les statuts</option>
                 <option value="brouillon">Brouillon</option>
                 <option value="en_cours">En cours</option>
-                <option value="livré">Livré</option>
-                <option value="annulé">Annulé</option>
+                <option value="livre">Livré</option>
+                <option value="annule">Annulé</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Liste des BL */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredBLs.map((bl, index) => {
             const { color, icon: Icon, label } = getStatutBadge(bl.statut);
@@ -283,7 +281,7 @@ export default function BLPage() {
               <Truck className="w-10 h-10 text-amber-600" />
             </motion.div>
             <h3 className="text-xl font-bold text-slate-900 mb-2">Aucun BL</h3>
-            <p className="text-slate-600 mb-6">Commencez par créer un BL ou transformer un devis accepté.</p>
+            <p className="text-slate-600 mb-6">Commencez par creer un BL ou transformer un devis accepte.</p>
             <Link href="/gestion-commerciale/devis">
               <Button className="bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white">
                 Voir les devis
