@@ -118,7 +118,7 @@ export default function DemandeAgrementDetailPage() {
     if (formValues) {
       const { email, cc } = formValues;
       try {
-        await Swal.fire({
+        const loadingSwal = Swal.fire({
           title: 'Envoi en cours...',
           text: 'Veuillez patienter',
           icon: 'info',
@@ -128,6 +128,8 @@ export default function DemandeAgrementDetailPage() {
 
         await new Promise(resolve => setTimeout(resolve, 1000));
 
+        await Swal.close();
+
         await Swal.fire({
           title: 'Succès !',
           text: `Email envoyé à ${email}${cc ? ` (CC: ${cc})` : ''}`,
@@ -136,6 +138,7 @@ export default function DemandeAgrementDetailPage() {
           customClass: SWEETALERT_CONFIG.customClass,
         });
       } catch (error) {
+        await Swal.close();
         await Swal.fire({
           title: 'Erreur',
           text: 'Erreur lors de l\'envoi de l\'email',

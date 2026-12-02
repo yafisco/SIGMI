@@ -176,7 +176,7 @@ export default function DemandesAgrementPage() {
     if (formValues) {
       const { email, cc } = formValues;
       try {
-        await Swal.fire({
+        const loadingSwal = Swal.fire({
           title: 'Envoi en cours...',
           text: 'Veuillez patienter',
           icon: 'info',
@@ -184,9 +184,11 @@ export default function DemandesAgrementPage() {
           allowOutsideClick: false,
         });
 
-        // Ici, intégrer l'envoi réel d'email via le service emailService
-        // Pour l'instant, simulation
+        // Simuler l'envoi d'email avec un timeout
         await new Promise(resolve => setTimeout(resolve, 1000));
+
+        // Fermer le modal de chargement
+        await Swal.close();
 
         await Swal.fire({
           title: 'Succès !',
@@ -196,6 +198,7 @@ export default function DemandesAgrementPage() {
           customClass: SWEETALERT_CONFIG.customClass,
         });
       } catch (error) {
+        await Swal.close();
         await Swal.fire({
           title: 'Erreur',
           text: 'Erreur lors de l\'envoi de l\'email',
