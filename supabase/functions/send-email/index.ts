@@ -39,7 +39,7 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'SIGMI <noreply@groupmi.com>',
+        from: 'SIGMI <onboarding@resend.dev>',
         to: to,
         subject: subject,
         html: html || text,
@@ -48,10 +48,15 @@ serve(async (req) => {
     })
 
     const resendData = await resendResponse.json()
+    console.log('Resend response:', resendResponse.status, resendData)
 
     if (!resendResponse.ok) {
       console.error('Resend error:', resendData)
-      return new Response(JSON.stringify({ error: resendData.message || 'Failed to send email' }), {
+      return new Response(JSON.stringify({ 
+        error: resendData.message || resendData.error || 'Failed to send email',
+        details: resendData,
+        status: resendResponse.status
+      }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
       })

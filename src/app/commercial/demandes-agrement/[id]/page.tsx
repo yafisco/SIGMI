@@ -143,11 +143,12 @@ export default function DemandeAgrementDetailPage() {
           confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
         });
-      } catch (error) {
+      } catch (error: any) {
         await Swal.close();
+        console.error('Erreur lors de l\'envoi de l\'email:', error);
         await Swal.fire({
           title: 'Erreur',
-          text: 'Erreur lors de l\'envoi de l\'email. Vérifiez votre configuration email.',
+          text: `Erreur lors de l\'envoi de l\'email: ${error.message || 'Erreur inconnue'}`,
           icon: 'error',
           confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
