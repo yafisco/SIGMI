@@ -143,21 +143,38 @@ export default function DemandesAgrementPage() {
   };
 
   const handleSendEmail = async (demande: DemandeAgrement) => {
-    const { value: email } = await Swal.fire({
+    const { value: formValues } = await Swal.fire({
       title: 'Envoyer par email',
-      input: 'email',
-      inputLabel: 'Adresse email du destinataire',
-      inputPlaceholder: 'exemple@email.com',
-      inputValue: demande.destinataire || '',
+      html: `
+        <div style="text-align: left; padding: 0 20px;">
+          <label style="display: block; margin-bottom: 8px; font-weight: bold;">Adresse email du destinataire</label>
+          <input id="swal-email" type="email" class="swal2-input" placeholder="exemple@email.com" value="${demande.destinataire || ''}" style="margin-bottom: 16px;">
+          <label style="display: block; margin-bottom: 8px; font-weight: bold;">Copie carbone (CC)</label>
+          <input id="swal-cc" type="text" class="swal2-input" placeholder="email1@example.com, email2@example.com" value="${(demande as any).cc || ''}">
+        </div>
+      `,
       showCancelButton: true,
       confirmButtonText: 'Envoyer',
       cancelButtonText: 'Annuler',
       confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
       cancelButtonColor: SWEETALERT_CONFIG.cancelButtonColor,
       customClass: SWEETALERT_CONFIG.customClass,
+      didOpen: () => {
+        const emailInput = document.getElementById('swal-email') as HTMLInputElement;
+        emailInput?.focus();
+      },
+      preConfirm: () => {
+        const email = (document.getElementById('swal-email') as HTMLInputElement)?.value;
+        const cc = (document.getElementById('swal-cc') as HTMLInputElement)?.value;
+        if (!email) {
+          Swal.showValidationMessage('L\'adresse email est requise');
+        }
+        return { email, cc };
+      }
     });
 
-    if (email) {
+    if (formValues) {
+      const { email, cc } = formValues;
       try {
         await Swal.fire({
           title: 'Envoi en cours...',
@@ -167,9 +184,13 @@ export default function DemandesAgrementPage() {
           allowOutsideClick: false,
         });
 
+        // Ici, intégrer l'envoi réel d'email via le service emailService
+        // Pour l'instant, simulation
+        await new Promise(resolve => setTimeout(resolve, 1000));
+
         await Swal.fire({
           title: 'Succès !',
-          text: `Email envoyé à ${email}`,
+          text: `Email envoyé à ${email}${cc ? ` (CC: ${cc})` : ''}`,
           icon: 'success',
           confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
