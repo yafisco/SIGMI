@@ -9,8 +9,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatValeur, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
 
 interface Prospect {
   id: string;
@@ -128,50 +127,20 @@ export default function ProspectionPage() {
 
   const handleDownloadPDF = async () => {
     try {
-      const doc = new jsPDF();
-      
-      // Logo
-      try {
-        const logoBase64 = await fetch('/logo-document.png').then(res => res.blob()).then(blob => {
-          return new Promise((resolve) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result);
-            reader.readAsDataURL(blob);
-          });
-        });
-        doc.addImage(logoBase64 as string, 'PNG', 15, 15, 40, 40);
-      } catch (error) {
-        doc.setFontSize(24);
-        doc.setTextColor(29, 78, 216);
-        doc.text('MI', 15, 35);
-      }
+      const template = PDF_TEMPLATES.paysage;
+      const doc = await createPDFWithTemplate('paysage', { orientation: 'landscape' });
 
-      // Pôles
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Ingénierie Informatique, Génie Civil & BTP,', 60, 25);
-      doc.text('Transition Energétique, Trading International,', 60, 35);
-      
-      // Ligne
-      doc.setDrawColor(212, 175, 55);
-      doc.setLineWidth(0.5);
-      doc.line(15, 60, 195, 60);
-      
+      const margin = template.marges.gauche;
+      let yPos = template.marges.haut;
+
       // Titre
-      doc.setFontSize(18);
-      doc.setTextColor(0, 0, 0);
-      doc.setFont('helvetica', 'bold');
-      const title = 'LISTE DES PROSPECTS';
-      const titleWidth = doc.getTextWidth(title);
-      doc.text(title, (doc.internal.pageSize.width - titleWidth) / 2, 80);
-      
-      // Informations
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
-      doc.setFont('helvetica', 'normal');
-      doc.text(`Date: ${new Date().toLocaleDateString('fr-FR')}`, 15, 95);
-      doc.text(`Total: ${filteredProspects.length} prospect(s)`, 120, 95);
+      yPos = addCenteredTitle(doc, 'LISTE DES PROSPECTS', yPos);
+
+      // Métadonnées
+      yPos = addMetadata(doc, yPos, {
+        date: new Date().toLocaleDateString('fr-FR'),
+        total: `${filteredProspects.length} prospect(s)`,
+      }, margin);
 
       // Tableau
       const tableData = filteredProspects.map((p, index) => [
@@ -185,32 +154,12 @@ export default function ProspectionPage() {
         p.interlocuteur || '-',
         p.fonction || '-',
       ]);
-      
-      autoTable(doc, {
-        startY: 105,
+
+      const tableConfig = getStandardTableConfig({
+        startY: yPos,
         head: [['#', 'Entreprise', 'Email', 'Téléphone', 'Ville', 'Pays', 'Secteur', 'Interlocuteur', 'Fonction']],
         body: tableData,
-        theme: 'grid',
-        headStyles: {
-          fillColor: [100, 100, 100],
-          textColor: [255, 255, 255],
-          fontStyle: 'bold',
-          fontSize: 10,
-          cellPadding: 6,
-          halign: 'center',
-          valign: 'middle',
-        },
-        styles: {
-          fontSize: 9,
-          cellPadding: 5,
-          halign: 'left',
-          valign: 'middle',
-          lineColor: [200, 200, 200],
-          lineWidth: 0.1,
-        },
-        alternateRowStyles: {
-          fillColor: [245, 245, 245],
-        },
+        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: template.marges.bas },
         columnStyles: {
           0: { cellWidth: 10, halign: 'center' },
           1: { cellWidth: 25 },
@@ -222,17 +171,17 @@ export default function ProspectionPage() {
           7: { cellWidth: 22 },
           8: { cellWidth: 22 },
         },
-        margin: { top: 110, left: 15, right: 15, bottom: 30 },
-        tableWidth: 'auto',
       });
 
-      // Footer
-      const pageHeight = doc.internal.pageSize.height;
-      doc.setFontSize(8);
-      doc.setTextColor(100, 100, 100);
-      doc.text('GROUP MI - Dixième RIAOM, Derrière la Manufacture, Thiès, Sénégal', 15, pageHeight - 15);
-      doc.text('RC: SN DKR 2026-B-16607 | NINEA: 013042817 2V2 | Tél: 77 450 20 32', 15, pageHeight - 10);
-      
+      autoTable(doc, tableConfig);
+
+      // Pagination
+      const totalPages = doc.internal.pages.length - 1;
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        addPagination(doc, i, totalPages, template);
+      }
+
       doc.save(`Liste_Prospects_${new Date().toISOString().split('T')[0]}.pdf`);
 
       await Swal.fire({
