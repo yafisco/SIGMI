@@ -79,6 +79,47 @@ async function loadTemplateImage(path: string): Promise<string | null> {
 }
 
 /**
+ * Ajouter l'en-tête et footer fallback (ancien template)
+ */
+function addFallbackHeaderFooter(doc: jsPDF): void {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+
+  // Logo fallback
+  doc.setFontSize(24);
+  doc.setTextColor(29, 78, 216);
+  doc.text('MI', 15, 35);
+
+  // Texte des pôles
+  doc.setFontSize(10);
+  doc.setTextColor(0, 0, 0);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Ingénierie Informatique, Génie Civil & BTP,', 60, 25);
+  doc.text('Transition Energétique, Trading International,', 60, 35);
+
+  // Ligne de séparation
+  doc.setDrawColor(212, 175, 55);
+  doc.setLineWidth(0.5);
+  doc.line(15, 60, pageWidth - 15, 60);
+
+  // Footer
+  doc.setFontSize(7);
+  doc.setTextColor(100, 100, 100);
+  let footerY = pageHeight - 25;
+  doc.text('Holding GROUP MI', 15, footerY);
+  footerY += 4;
+  doc.text('Dixième RIAOM, Derrière la Manufacture, Thiès, Sénégal', 15, footerY);
+  footerY += 4;
+  doc.text('RC : SN DKR 2026-B-16607', 15, footerY);
+  footerY += 4;
+  doc.text('NINEA : 013042817 2V2', 15, footerY);
+  footerY += 4;
+  doc.text('Tel : 77 450 20 32', 15, footerY);
+  footerY += 4;
+  doc.text('Email : info@madinainfotech.com', 15, footerY);
+}
+
+/**
  * Créer un document PDF avec un template de fond
  */
 export async function createPDFWithTemplate(
@@ -105,6 +146,9 @@ export async function createPDFWithTemplate(
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     doc.addImage(base64Image, 'PNG', 0, 0, pageWidth, pageHeight);
+  } else {
+    // Fallback : utiliser l'ancien template avec en-tête/footer dessinés en code
+    addFallbackHeaderFooter(doc);
   }
 
   return doc;
