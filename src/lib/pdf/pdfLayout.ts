@@ -50,22 +50,46 @@ async function loadTemplateImage(path: string): Promise<string | null> {
   }
 
   try {
-    // Essayer d'abord avec l'URL publique
-    const { data: publicUrlData } = supabase.storage
+    // Essayer d'abord avec l'URL signée (fonctionne même si bucket privé)
+    const { data: signedUrlData, error: signedError } = await supabase.storage
       .from('templates')
-      .getPublicUrl(path);
+      .createSignedUrl(path, 3600);
 
-    console.log('Chargement template depuis URL publique:', publicUrlData.publicUrl);
+    if (signedError) {
+      console.warn('Erreur URL signée, essai URL publique:', signedError);
+      // Fallback : essayer URL publique
+      const { data: publicUrlData } = supabase.storage
+        .from('templates')
+        .getPublicUrl(path);
 
-    // Charger l'image
-    const response = await fetch(publicUrlData.publicUrl);
+      console.log('Chargement template depuis URL publique:', publicUrlData.publicUrl);
+      const response = await fetch(publicUrlData.publicUrl);
+      if (!response.ok) {
+        console.warn(`HTTP ${response.status} pour ${path}, fallback activé`);
+        return null;
+      }
+      const blob = await response.blob();
+
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+
+      imageCache.set(path, base64);
+      console.log('Template chargé avec succès (URL publique):', path);
+      return base64;
+    }
+
+    console.log('Chargement template depuis URL signée:', signedUrlData.signedUrl);
+    const response = await fetch(signedUrlData.signedUrl);
     if (!response.ok) {
       console.warn(`HTTP ${response.status} pour ${path}, fallback activé`);
       return null;
     }
     const blob = await response.blob();
 
-    // Convertir en base64
     const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(reader.result as string);
@@ -73,9 +97,8 @@ async function loadTemplateImage(path: string): Promise<string | null> {
       reader.readAsDataURL(blob);
     });
 
-    // Mettre en cache
     imageCache.set(path, base64);
-    console.log('Template chargé avec succès:', path);
+    console.log('Template chargé avec succès (URL signée):', path);
     return base64;
   } catch (error) {
     console.warn(`Erreur lors du chargement du template ${path}, fallback activé:`, error);
