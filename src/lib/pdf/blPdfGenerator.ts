@@ -152,11 +152,14 @@ export async function generateBLPDF(bl: BLData): Promise<jsPDF> {
     didParseCell: (data) => {
       // Qté livrée inférieure à la qté commandée en orange et gras
       if (data.section === 'body' && data.column.index === 4) {
-        const qteLivree = parseInt(data.cell.raw);
-        const qteCommandee = parseInt(tableData[data.row.index][3]);
-        if (qteLivree < qteCommandee) {
-          data.cell.styles.textColor = [255, 165, 0];
-          data.cell.styles.fontStyle = 'bold';
+        const rawValue = data.cell.raw;
+        if (rawValue !== null && rawValue !== undefined) {
+          const qteLivree = parseInt(String(rawValue));
+          const qteCommandee = parseInt(String(tableData[data.row.index][3]));
+          if (!isNaN(qteLivree) && !isNaN(qteCommandee) && qteLivree < qteCommandee) {
+            data.cell.styles.textColor = [255, 165, 0];
+            data.cell.styles.fontStyle = 'bold';
+          }
         }
       }
     },
