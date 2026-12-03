@@ -34,14 +34,23 @@ export default function ProduitsPage() {
     loadStats();
   }, []);
 
-  // Abonnement Realtime
+  // Abonnement Realtime avec protection contre les rechargements en cascade
   useEffect(() => {
+    let isSubscribed = true;
+    
     const subscription = produitsService.subscribeToChanges(() => {
-      refresh();
-      produitsService.getStats().then(setStats);
+      if (!isSubscribed) return;
+      // Debounce simple pour éviter les rechargements multiples
+      setTimeout(() => {
+        if (isSubscribed) {
+          refresh();
+          produitsService.getStats().then(setStats);
+        }
+      }, 300);
     });
 
     return () => {
+      isSubscribed = false;
       produitsService.unsubscribe();
     };
   }, [refresh]);
