@@ -13,11 +13,23 @@ import { SWEETALERT_CONFIG } from '@/lib/constants';
 interface BL {
   id: string;
   numero: string;
+  entite_emettrice_id?: string;
+  statut: 'brouillon' | 'valide' | 'en_cours_livraison' | 'livre' | 'livre_partiellement' | 'annule';
+  date_livraison: string;
   client_id: string;
   client_nom?: string;
-  date: string;
-  total: number;
-  statut: 'brouillon' | 'en_cours' | 'livre' | 'annule';
+  adresse_livraison?: string;
+  contact_livraison?: string;
+  facture_id?: string;
+  devis_id?: string;
+  ref_bon_commande_client?: string;
+  livreur?: string;
+  mode_livraison: 'sur site' | 'retrait_magasin' | 'transporteur';
+  observations?: string;
+  notes_internes?: string;
+  bl_signe_url?: string;
+  signe_par?: string;
+  date_signature?: string;
   created_at: string;
 }
 
@@ -25,13 +37,13 @@ export default function BLPage() {
   const [bls, setBLs] = useState<BL[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatut, setFilterStatut] = useState<'all' | 'brouillon' | 'en_cours' | 'livre' | 'annule'>('all');
+  const [filterStatut, setFilterStatut] = useState<'all' | 'brouillon' | 'valide' | 'en_cours_livraison' | 'livre' | 'livre_partiellement' | 'annule'>('all');
 
   useEffect(() => {
     async function fetchBLs() {
       const { data } = await supabase
         .from('bons_livraison')
-        .select('*, clients!inner(nom)')
+        .select('*, clients(nom)')
         .order('created_at', { ascending: false });
       setBLs(data || []);
       setLoading(false);
@@ -50,12 +62,16 @@ export default function BLPage() {
     switch (statut) {
       case 'livre':
         return { color: 'bg-green-100 text-green-700', icon: CheckCircle, label: 'Livré' };
+      case 'livre_partiellement':
+        return { color: 'bg-orange-100 text-orange-700', icon: Clock, label: 'Livré partiellement' };
+      case 'en_cours_livraison':
+        return { color: 'bg-amber-100 text-amber-700', icon: Clock, label: 'En cours de livraison' };
+      case 'valide':
+        return { color: 'bg-blue-100 text-blue-700', icon: CheckCircle, label: 'Validé' };
       case 'annule':
         return { color: 'bg-red-100 text-red-700', icon: XCircle, label: 'Annulé' };
-      case 'en_cours':
-        return { color: 'bg-amber-100 text-amber-700', icon: Clock, label: 'En cours' };
       case 'brouillon':
-        return { color: 'bg-blue-100 text-blue-700', icon: FileText, label: 'Brouillon' };
+        return { color: 'bg-gray-100 text-gray-700', icon: FileText, label: 'Brouillon' };
       default:
         return { color: 'bg-gray-100 text-gray-700', icon: FileText, label: statut };
     }
@@ -103,8 +119,10 @@ export default function BLPage() {
       input: 'select',
       inputOptions: {
         'brouillon': 'Brouillon',
-        'en_cours': 'En cours',
+        'valide': 'Validé',
+        'en_cours_livraison': 'En cours de livraison',
         'livre': 'Livré',
+        'livre_partiellement': 'Livré partiellement',
         'annule': 'Annulé',
       },
       inputValue: bl.statut,
@@ -186,8 +204,10 @@ export default function BLPage() {
               >
                 <option value="all">Tous les statuts</option>
                 <option value="brouillon">Brouillon</option>
-                <option value="en_cours">En cours</option>
+                <option value="valide">Validé</option>
+                <option value="en_cours_livraison">En cours de livraison</option>
                 <option value="livre">Livré</option>
+                <option value="livre_partiellement">Livré partiellement</option>
                 <option value="annule">Annulé</option>
               </select>
             </div>
@@ -229,11 +249,17 @@ export default function BLPage() {
                   <div className="space-y-2 relative">
                     <div className="flex items-center gap-2 text-sm text-slate-600">
                       <Clock className="w-4 h-4" />
-                      {new Date(bl.date).toLocaleDateString('fr-FR')}
+                      {new Date(bl.date_livraison).toLocaleDateString('fr-FR')}
                     </div>
-                    <div className="flex items-center gap-2 text-sm font-medium text-slate-900">
-                      Total: {bl.total.toLocaleString('fr-FR')} FCFA
+                    <div className="flex items-center gap-2 text-sm text-slate-600">
+                      <Truck className="w-4 h-4" />
+                      {bl.mode_livraison === 'sur site' ? 'Sur site' : bl.mode_livraison === 'retrait_magasin' ? 'Retrait magasin' : 'Transporteur'}
                     </div>
+                    {bl.livreur && (
+                      <div className="flex items-center gap-2 text-sm text-slate-600">
+                        <span className="font-medium">Livreur:</span> {bl.livreur}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex gap-2 mt-4 pt-4 border-t border-slate-200">
