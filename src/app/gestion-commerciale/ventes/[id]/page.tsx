@@ -125,7 +125,15 @@ export default function VenteDetailPage() {
         },
       });
 
-      addPagination(doc);
+      const totalPages = (doc as any).internal.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        (doc as any).setPage(i);
+        const pageWidth = (doc as any).internal.pageSize.getWidth();
+        const pageHeight = (doc as any).internal.pageSize.getHeight();
+        (doc as any).setFontSize(8);
+        (doc as any).setTextColor(150, 150, 150);
+        (doc as any).text(`Page ${i} / ${totalPages}`, pageWidth - 20 - 15, pageHeight - 30 - 5, { align: 'right' });
+      }
 
       doc.save(`Facture_${vente.numero}.pdf`);
 
