@@ -9,6 +9,8 @@ import PoleSelector from '@/components/PoleSelector';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/utils/errorHandler';
+import { entiteService } from '@/lib/services/entiteService';
+import type { EntiteEmettrice } from '@/types';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { useRouter } from 'next/navigation';
@@ -29,11 +31,12 @@ export default function CreateVentePage() {
   const { user } = useAuth();
   const [clients, setClients] = useState<{ id: string; nom: string }[]>([]);
   const [produits, setProduits] = useState<{ id: string; designation: string; prix_fcfa?: number; stock_actuel?: number }[]>([]);
+  const [entites, setEntites] = useState<EntiteEmettrice[]>([]);
   const [selectedClient, setSelectedClient] = useState('');
+  const [selectedEntite, setSelectedEntite] = useState('');
+  const [selectedTypeDocument, setSelectedTypeDocument] = useState<'facture' | 'proforma'>('facture');
   const [selectedPole, setSelectedPole] = useState<Pole | 'all' | null>(user?.pole || 'all');
   const [lignes, setLignes] = useState<LigneFacture[]>([]);
-  const [modePaiement, setModePaiement] = useState('');
-  const [statut, setStatut] = useState('émise');
   const [loading, setLoading] = useState(false);
   const [newLigneType, setNewLigneType] = useState<'produit' | 'prestation'>('produit');
   const [newLigneProduit, setNewLigneProduit] = useState('');
@@ -43,12 +46,18 @@ export default function CreateVentePage() {
 
   useEffect(() => {
     async function fetchData() {
-      const [clientsData, produitsData] = await Promise.all([
+      const [clientsData, produitsData, entitesData] = await Promise.all([
         supabase.from('clients').select('id, nom').eq('statut', 'client').order('nom'),
         supabase.from('produits').select('id, designation, prix_fcfa, stock_actuel, actif').order('designation'),
+        entiteService.getAll(),
       ]);
       setClients(clientsData.data || []);
       setProduits(produitsData.data || []);
+      setEntites(entitesData);
+      
+      // Sélectionner l'entité par défaut
+      const defaultEntite = entitesData.find(e => e.est_defaut);
+      if (defaultEntite) setSelectedEntite(defaultEntite.id);
     }
     fetchData();
   }, []);
