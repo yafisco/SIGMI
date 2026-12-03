@@ -112,6 +112,7 @@ export default function DevisDetailPage() {
           3: { halign: 'right', cellWidth: 35 },
           4: { halign: 'right', cellWidth: 35 },
         },
+        margin: { top: 35, left: 15, right: 15, bottom: 20 }, // bottom augmenté pour pagination hors tableau
       });
 
       const totalPages = (doc as any).internal.getNumberOfPages();
@@ -121,7 +122,7 @@ export default function DevisDetailPage() {
         const pageHeight = (doc as any).internal.pageSize.getHeight();
         (doc as any).setFontSize(8);
         (doc as any).setTextColor(150, 150, 150);
-        (doc as any).text(`Page ${i} / ${totalPages}`, pageWidth - 20 - 15, pageHeight - 30 - 5, { align: 'right' });
+        (doc as any).text(`Page ${i} / ${totalPages}`, pageWidth - 20 - 15, pageHeight - 10, { align: 'right' });
       }
 
       doc.save(`Devis_${devis.numero}.pdf`);

@@ -160,7 +160,7 @@ export default function ProspectionPage() {
         startY: yPos,
         head: [['#', 'Entreprise', 'Email', 'Téléphone', 'Ville', 'Pays', 'Secteur', 'Interlocuteur', 'Fonction']],
         body: tableData,
-        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: template.marges.bas },
+        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: 20 }, // bottom augmenté pour pagination hors tableau
         columnStyles: {
           0: { cellWidth: 10, halign: 'center' },
           1: { cellWidth: 40 },
@@ -176,7 +176,7 @@ export default function ProspectionPage() {
 
       autoTable(doc, tableConfig as any);
 
-      // Pagination sur toutes les pages
+      // Pagination sur toutes les pages (hors tableau)
       const totalPages = doc.internal.pages.length - 1;
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);

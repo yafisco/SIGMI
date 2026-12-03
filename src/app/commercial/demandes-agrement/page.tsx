@@ -189,7 +189,7 @@ export default function DemandesAgrementPage() {
       doc.setTextColor(0, 0, 0);
       doc.text('Dans l\'attente de votre réponse favorable, nous vous prions d\'agréer, Monsieur, l\'expression de nos salutations distinguées.', margin, pageHeight - 50);
 
-      // Pagination sur toutes les pages
+      // Pagination sur toutes les pages (footer en bas)
       const totalPages = doc.internal.pages.length - 1;
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);

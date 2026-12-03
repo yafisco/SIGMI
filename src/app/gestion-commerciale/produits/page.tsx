@@ -34,23 +34,14 @@ export default function ProduitsPage() {
     loadStats();
   }, []);
 
-  // Abonnement Realtime avec protection contre les rechargements en cascade
+  // Abonnement Realtime
   useEffect(() => {
-    let isSubscribed = true;
-    
     const subscription = produitsService.subscribeToChanges(() => {
-      if (!isSubscribed) return;
-      // Debounce simple pour éviter les rechargements multiples
-      setTimeout(() => {
-        if (isSubscribed) {
-          refresh();
-          produitsService.getStats().then(setStats);
-        }
-      }, 300);
+      refresh();
+      produitsService.getStats().then(setStats);
     });
 
     return () => {
-      isSubscribed = false;
       produitsService.unsubscribe();
     };
   }, [refresh]);
@@ -141,21 +132,21 @@ export default function ProduitsPage() {
         startY: yPos,
         head: [['#', 'Réf.', 'Désignation', 'Catégorie', 'Pôle', 'Prix unitaire HT', 'Stock']],
         body: tableData,
-        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: template.marges.bas },
+        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: 20 }, // bottom augmenté pour pagination hors tableau
         columnStyles: {
-          0: { cellWidth: 10, halign: 'center' },
-          1: { cellWidth: 15 },
-          2: { cellWidth: 40 },
-          3: { cellWidth: 20 },
-          4: { cellWidth: 20 },
-          5: { cellWidth: 25, halign: 'right' },
-          6: { cellWidth: 15, halign: 'center' },
+          0: { cellWidth: 8, halign: 'center' },
+          1: { cellWidth: 12 },
+          2: { cellWidth: 35 },
+          3: { cellWidth: 18 },
+          4: { cellWidth: 18 },
+          5: { cellWidth: 22, halign: 'right' },
+          6: { cellWidth: 12, halign: 'center' },
         },
       });
 
       autoTable(doc, tableConfig as any);
 
-      // Pagination
+      // Pagination hors du tableau (en bas de page)
       const totalPages = doc.internal.pages.length - 1;
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
