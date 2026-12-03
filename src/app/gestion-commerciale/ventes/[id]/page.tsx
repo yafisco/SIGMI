@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ShoppingCart, Edit, Receipt, Printer, Download, Package } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, Edit, Receipt, Printer, Download, Package, DollarSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { paymentService } from '@/lib/services/paymentService';
+import PaymentModal from '@/components/PaymentModal';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 
@@ -38,6 +40,8 @@ export default function VenteDetailPage() {
   const [vente, setVente] = useState<Vente | null>(null);
   const [lignes, setLignes] = useState<LigneVente[]>([]);
   const [loading, setLoading] = useState(true);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [totalPaye, setTotalPaye] = useState(0);
 
   useEffect(() => {
     async function fetchVente() {
@@ -56,8 +60,14 @@ export default function VenteDetailPage() {
         .select('*, produits(designation, reference, image_url)')
         .eq('vente_id', params.id);
 
-      console.log('Lignes de vente:', lignesData);
       setLignes(lignesData || []);
+
+      // Charger les paiements
+      if (venteData) {
+        const paye = await paymentService.getTotalPaye(venteData.id);
+        setTotalPaye(paye);
+      }
+
       setLoading(false);
     }
     fetchVente();
@@ -155,6 +165,10 @@ export default function VenteDetailPage() {
               <p className="text-slate-600 mt-1">Vente pour {vente.client_nom || 'Client inconnu'}</p>
             </div>
             <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setPaymentModalOpen(true)}>
+                <DollarSign className="w-4 h-4 mr-2" />
+                Enregistrer paiement
+              </Button>
               <Link href={`/gestion-commerciale/ventes/${vente.id}/edit`}>
                 <Button variant="outline">
                   <Edit className="w-4 h-4 mr-2" />
@@ -245,8 +259,16 @@ export default function VenteDetailPage() {
             </div>
 
             <div className="flex justify-end">
-              <div className="w-64">
-                <div className="flex justify-between text-xl font-bold text-slate-900">
+              <div className="w-64 space-y-2">
+                <div className="flex justify-between text-sm text-slate-600">
+                  <span>Payé</span>
+                  <span>{totalPaye.toLocaleString('fr-FR')} FCFA</span>
+                </div>
+                <div className="flex justify-between text-sm text-slate-600">
+                  <span>Reste à payer</span>
+                  <span>{(vente.total - totalPaye).toLocaleString('fr-FR')} FCFA</span>
+                </div>
+                <div className="flex justify-between text-xl font-bold text-slate-900 pt-2 border-t border-slate-200">
                   <span>Total</span>
                   <span>{vente.total.toLocaleString('fr-FR')} FCFA</span>
                 </div>
@@ -254,6 +276,18 @@ export default function VenteDetailPage() {
             </div>
           </div>
         </motion.div>
+
+        <PaymentModal
+          isOpen={paymentModalOpen}
+          onClose={() => setPaymentModalOpen(false)}
+          venteId={vente.id}
+          totalTTC={vente.total}
+          totalPaye={totalPaye}
+          onPaymentSuccess={async () => {
+            const paye = await paymentService.getTotalPaye(vente.id);
+            setTotalPaye(paye);
+          }}
+        />
       </div>
     </div>
   );
