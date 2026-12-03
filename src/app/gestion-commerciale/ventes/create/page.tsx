@@ -43,6 +43,10 @@ export default function CreateVentePage() {
   const [newLigneDesignation, setNewLigneDesignation] = useState('');
   const [newLigneQuantite, setNewLigneQuantite] = useState(1);
   const [newLignePrix, setNewLignePrix] = useState(0);
+  const [dateEcheance, setDateEcheance] = useState('');
+  const [reference, setReference] = useState('');
+  const [notesClient, setNotesClient] = useState('');
+  const [notesInternes, setNotesInternes] = useState('');
 
   useEffect(() => {
     async function fetchData() {
@@ -315,6 +319,61 @@ export default function CreateVentePage() {
                   Pôle *
                 </label>
                 <PoleSelector selectedPole={selectedPole} onPoleChange={setSelectedPole} label="Pôle" />
+              </div>
+
+              {/* Date d'échéance */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Date d'échéance
+                </label>
+                <input
+                  type="date"
+                  value={dateEcheance}
+                  onChange={(e) => setDateEcheance(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                />
+              </div>
+
+              {/* Référence / Objet */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Référence / Objet
+                </label>
+                <input
+                  type="text"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="Référence ou objet de la facture"
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                />
+              </div>
+
+              {/* Notes client */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Notes client (visibles sur le PDF)
+                </label>
+                <textarea
+                  value={notesClient}
+                  onChange={(e) => setNotesClient(e.target.value)}
+                  rows={2}
+                  placeholder="Notes visibles par le client"
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl resize-none"
+                />
+              </div>
+
+              {/* Notes internes */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Notes internes (non visibles)
+                </label>
+                <textarea
+                  value={notesInternes}
+                  onChange={(e) => setNotesInternes(e.target.value)}
+                  rows={2}
+                  placeholder="Notes internes pour l'équipe"
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl resize-none"
+                />
               </div>
 
               {/* Lignes de facture */}
