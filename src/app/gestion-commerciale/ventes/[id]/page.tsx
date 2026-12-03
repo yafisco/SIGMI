@@ -78,17 +78,12 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF();
-
-      await createPDFWithTemplate(doc, 'portrait');
+      const doc = await createPDFWithTemplate('portrait', {
+        title: `FACTURE N° ${vente.numero}`,
+        date: formatDate(vente.date),
+      });
 
       addCenteredTitle(doc, `FACTURE N° ${vente.numero}`, 15);
-      addMetadata(doc, {
-        'Date': formatDate(vente.date),
-        'Client': vente.client_nom || 'Client',
-        'Mode de paiement': vente.mode_paiement,
-      }, 25);
 
       const tableData = lignes.map((ligne, index) => [
         (index + 1).toString(),
@@ -100,16 +95,25 @@ export default function VenteDetailPage() {
       ]);
 
       autoTable(doc, {
-        ...getStandardTableConfig(),
         startY: 35,
         head: [['#', 'Réf.', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
         body: tableData,
         foot: [
           ['', '', '', '', 'Total', formatMontant(vente.total)],
         ],
+        theme: 'grid' as const,
         styles: {
-          ...getStandardTableConfig().styles,
-          halign: 'right',
+          fontSize: 9,
+          cellPadding: 3,
+          valign: 'middle',
+          lineColor: [200, 200, 200],
+          lineWidth: 0.1,
+          overflow: 'linebreak' as const,
+        },
+        headStyles: {
+          fillColor: [51, 51, 51],
+          textColor: 255,
+          fontStyle: 'bold',
         },
         columnStyles: {
           0: { halign: 'center', cellWidth: 10 },

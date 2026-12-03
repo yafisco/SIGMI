@@ -68,17 +68,12 @@ export default function DevisDetailPage() {
     if (!devis) return;
 
     try {
-      const { jsPDF } = await import('jspdf');
-      const doc = new jsPDF();
-
-      await createPDFWithTemplate(doc, 'portrait');
+      const doc = await createPDFWithTemplate('portrait', {
+        title: `DEVIS N° ${devis.numero}`,
+        date: formatDate(devis.date),
+      });
 
       addCenteredTitle(doc, `DEVIS N° ${devis.numero}`, 15);
-      addMetadata(doc, {
-        'Date': formatDate(devis.date),
-        'Client': devis.client_nom || 'Client',
-        'Validité': devis.date_validite ? formatDate(devis.date_validite) : 'Non définie',
-      }, 25);
 
       const tableData = lignes.map((ligne, index) => [
         (index + 1).toString(),
@@ -89,7 +84,6 @@ export default function DevisDetailPage() {
       ]);
 
       autoTable(doc, {
-        ...getStandardTableConfig(),
         startY: 35,
         head: [['#', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
         body: tableData,
@@ -97,9 +91,19 @@ export default function DevisDetailPage() {
           ['', '', 'Total HT', formatMontant(devis.total_ht)],
           ['', '', 'TTC (18%)', formatMontant(devis.total_ttc)],
         ],
+        theme: 'grid' as const,
         styles: {
-          ...getStandardTableConfig().styles,
-          halign: 'right',
+          fontSize: 9,
+          cellPadding: 3,
+          valign: 'middle',
+          lineColor: [200, 200, 200],
+          lineWidth: 0.1,
+          overflow: 'linebreak' as const,
+        },
+        headStyles: {
+          fillColor: [51, 51, 51],
+          textColor: 255,
+          fontStyle: 'bold',
         },
         columnStyles: {
           0: { halign: 'center', cellWidth: 10 },
