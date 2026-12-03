@@ -31,7 +31,7 @@ export default function BLPage() {
     async function fetchBLs() {
       const { data } = await supabase
         .from('bons_livraison')
-        .select('*, clients(nom as client_nom)')
+        .select('*, clients!inner(nom)')
         .order('created_at', { ascending: false });
       setBLs(data || []);
       setLoading(false);

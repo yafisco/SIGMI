@@ -1,6 +1,17 @@
 import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import type { EntiteEmettrice } from '@/types';
 import type { Invoice, InvoiceLine, InvoiceTotals } from '@/lib/services/invoiceService';
+
+// Extend jsPDF with autoTable
+declare module 'jspdf' {
+  interface jsPDF {
+    autoTable: typeof autoTable;
+    lastAutoTable: {
+      finalY: number;
+    };
+  }
+}
 
 /**
  * Générateur de PDF pour factures avec configuration dynamique d'entité
@@ -17,6 +28,7 @@ export class InvoicePdfGenerator {
     this.entite = entite;
     this.invoice = invoice;
     this.doc = new jsPDF('p', 'mm', 'a4');
+    (this.doc as any).autoTable = autoTable;
   }
 
   /**
@@ -46,6 +58,7 @@ export class InvoicePdfGenerator {
     const marges = this.entite.marges;
     const x = marges.cotes;
     let y = marges.haut;
+    let tableFinalY = y;
 
     // Info client
     this.doc.setFontSize(10);
@@ -80,13 +93,13 @@ export class InvoicePdfGenerator {
     }
 
     // Tableau des lignes
-    this.addTable(x, y);
+    tableFinalY = this.addTable(x, y);
 
     // Totaux
-    this.addTotals(x, this.doc.lastAutoTable.finalY + 10);
+    this.addTotals(x, tableFinalY + 10);
 
     // Montant en lettres
-    y = this.doc.lastAutoTable.finalY + 30;
+    y = tableFinalY + 30;
     this.doc.setFontSize(10);
     this.doc.setFont('helvetica', 'bold');
     this.doc.text('Coût et règlement :', x, y);
@@ -119,7 +132,7 @@ export class InvoicePdfGenerator {
   /**
    * Ajouter le tableau des lignes
    */
-  private addTable(x: number, y: number): void {
+  private addTable(x: number, y: number): number {
     const headers = this.entite.colonnes_pdf;
     const rows = this.invoice.lignes.map((ligne, index) => {
       const row: string[] = [];
@@ -168,6 +181,8 @@ export class InvoicePdfGenerator {
       })),
       margin: { left: x, right: x },
     });
+
+    return (this.doc as any).lastAutoTable?.finalY || y + 50;
   }
 
   /**
