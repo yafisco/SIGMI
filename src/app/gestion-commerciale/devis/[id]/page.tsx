@@ -3,21 +3,25 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { ArrowLeft, FileText, Edit, CheckCircle, XCircle, Clock, Download, Printer } from 'lucide-react';
+import { ArrowLeft, FileText, Edit, CheckCircle, XCircle, Clock, Download, Printer, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import type { Devis, LigneDevis } from '@/types';
 import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { invoiceService } from '@/lib/services/invoiceService';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function DevisDetailPage() {
   const params = useParams();
   const router = useRouter();
+  const { user } = useAuth();
   const [devis, setDevis] = useState<Devis | null>(null);
   const [lignes, setLignes] = useState<LigneDevis[]>([]);
   const [loading, setLoading] = useState(true);
+  const [converting, setConverting] = useState(false);
 
   useEffect(() => {
     async function fetchDevis() {
@@ -102,6 +106,76 @@ export default function DevisDetailPage() {
     }
   };
 
+  const handleConvertirEnFacture = async () => {
+    if (!devis) return;
+
+    if (devis.facture_id) {
+      await Swal.fire({
+        title: 'Déjà converti',
+        text: 'Ce devis a déjà été converti en facture.',
+        icon: 'info',
+        confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+      return;
+    }
+
+    if (devis.statut !== 'accepté') {
+      await Swal.fire({
+        title: 'Statut incorrect',
+        text: 'Seuls les devis acceptés peuvent être convertis en facture.',
+        icon: 'warning',
+        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+      return;
+    }
+
+    const result = await Swal.fire({
+      title: 'Convertir en facture',
+      text: 'Voulez-vous convertir ce devis en facture ?',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
+      cancelButtonColor: SWEETALERT_CONFIG.cancelButtonColor,
+      confirmButtonText: 'Oui, convertir',
+      cancelButtonText: 'Annuler',
+      customClass: SWEETALERT_CONFIG.customClass,
+    });
+
+    if (result.isConfirmed) {
+      setConverting(true);
+      try {
+        const facture = await invoiceService.convertirDevisEnFacture(devis.id, user?.id || '');
+
+        await supabase
+          .from('devis')
+          .update({ facture_id: facture.id })
+          .eq('id', devis.id);
+
+        await Swal.fire({
+          title: 'Converti !',
+          text: 'Le devis a été converti en facture avec succès.',
+          icon: 'success',
+          confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+
+        router.push(`/gestion-commerciale/ventes/${facture.id}`);
+      } catch (error) {
+        await Swal.fire({
+          title: 'Erreur',
+          text: 'Erreur lors de la conversion.',
+          icon: 'error',
+          confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+      } finally {
+        setConverting(false);
+      }
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 flex items-center justify-center">
@@ -150,6 +224,12 @@ export default function DevisDetailPage() {
               <p className="text-slate-600 mt-1">Devis pour {devis.client_nom || 'Client inconnu'}</p>
             </div>
             <div className="flex gap-2">
+              {devis.statut === 'accepté' && (
+                <Button variant="outline" onClick={handleConvertirEnFacture} disabled={converting}>
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  {converting ? 'Conversion...' : 'Convertir en facture'}
+                </Button>
+              )}
               <Link href={`/gestion-commerciale/devis/${devis.id}/edit`}>
                 <Button variant="outline">
                   <Edit className="w-4 h-4 mr-2" />
