@@ -126,7 +126,7 @@ export default function VentesHistoriquePage() {
           className="mb-8 flex flex-col sm:flex-row gap-4"
         >
           <Link href="/gestion-commerciale/ventes/create">
-            <Button className="bg-gradient-to-r from-[#D4AF37] to-[#B89B6E] text-[#1D4ED8]">
+            <Button className="bg-gradient-to-r from-[#D4AF37] to-[#B89B6E] text-white">
               <ShoppingCart className="w-4 h-4 mr-2" />
               Nouvelle facture
             </Button>

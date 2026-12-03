@@ -498,7 +498,7 @@ export default function CreateVentePage() {
                 <Button
                   onClick={handleSave}
                   disabled={loading}
-                  className="bg-gradient-to-r from-[#D4AF37] to-[#B89B6E] text-[#1D4ED8]"
+                  className="bg-gradient-to-r from-[#D4AF37] to-[#B89B6E] text-white"
                 >
                   <Save className="w-4 h-4 mr-2" />
                   {loading ? 'Enregistrement...' : 'Enregistrer la facture'}
