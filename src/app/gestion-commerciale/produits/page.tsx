@@ -11,7 +11,8 @@ import { produitsService } from '@/lib/services';
 import { useData } from '@/hooks/useData';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatValeur, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
+import autoTable from 'jspdf-autotable';
 
 export default function ProduitsPage() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -101,25 +102,59 @@ export default function ProduitsPage() {
 
   const handleExportPDF = async () => {
     try {
-      const lignesText = filteredProduits.map(p => 
-        `${p.reference} - ${p.designation} : ${formatPrice(p.prix_unitaire)}`
-      ).join('\n');
-      
-      const doc = await generateGMITPDF({
-        type: 'rapport',
-        titre: 'Catalogue Produits',
+      const template = PDF_TEMPLATES.portrait;
+      const doc = await createPDFWithTemplate('portrait');
+
+      const margin = template.marges.gauche;
+      let yPos = template.marges.haut;
+
+      // Titre
+      yPos = addCenteredTitle(doc, 'CATALOGUE DES PRODUITS', yPos);
+
+      // Métadonnées
+      yPos = addMetadata(doc, yPos, {
         date: new Date().toLocaleDateString('fr-FR'),
-        objet: 'Liste complète des produits',
-        contenu: lignesText,
-        data: {
-          'Nombre de produits': filteredProduits.length.toString(),
-          'Produits actifs': filteredProduits.filter(p => p.actif).length.toString(),
-          'Valeur totale': `${stats?.valeurTotale?.toLocaleString('fr-FR') || 0} FCFA`,
+        total: `${filteredProduits.length} produit(s)`,
+      }, margin);
+
+      // Tableau
+      const tableData = filteredProduits.map((p, index) => [
+        index + 1,
+        p.reference || '-',
+        p.designation || '-',
+        p.categorie || '-',
+        p.pole || '-',
+        p.prix_unitaire ? `${p.prix_unitaire.toLocaleString('fr-FR')} FCFA` : '-',
+        p.stock_actuel ?? '-',
+      ]);
+
+      const tableConfig = getStandardTableConfig({
+        startY: yPos,
+        head: [['#', 'Réf.', 'Désignation', 'Catégorie', 'Pôle', 'Prix unitaire HT', 'Stock']],
+        body: tableData,
+        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: template.marges.bas },
+        columnStyles: {
+          0: { cellWidth: 10, halign: 'center' },
+          1: { cellWidth: 15 },
+          2: { cellWidth: 40 },
+          3: { cellWidth: 20 },
+          4: { cellWidth: 20 },
+          5: { cellWidth: 25, halign: 'right' },
+          6: { cellWidth: 15, halign: 'center' },
         },
       });
-      
-      doc.save('Catalogue_Produits.pdf');
-      
+
+      autoTable(doc, tableConfig as any);
+
+      // Pagination
+      const totalPages = doc.internal.pages.length - 1;
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        addPagination(doc, i, totalPages, template);
+      }
+
+      doc.save(`Catalogue_Produits_${new Date().toISOString().split('T')[0]}.pdf`);
+
       await Swal.fire({
         title: 'Succès !',
         text: 'Le catalogue a été exporté',
