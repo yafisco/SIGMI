@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { createPDFWithTemplate, addCenteredTitle, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
+import { createPDFWithTemplate, addCenteredTitle, addPagination, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
 import { emailService } from '@/lib/services/emailService';
 
 interface DemandeAgrement {
@@ -158,10 +158,17 @@ export default function DemandesAgrementPage() {
         const pageWidth = doc.internal.pageSize.getWidth();
         const contentWidth = pageWidth - margin - template.marges.droite;
         const contenuLines = doc.splitTextToSize(demande.decision, contentWidth);
+        
+        // Ajouter un paragraphe vide avant le contenu pour aérer
+        yPos += 5;
+        
         contenuLines.forEach((line: string) => {
           doc.text(line, margin, yPos);
-          yPos += 8; // Espacement augmenté
+          yPos += 7; // Espacement entre lignes
         });
+        
+        // Ajouter un paragraphe vide après le contenu
+        yPos += 10;
       }
 
       // Formule de politesse - ajouter à la fin du document
@@ -181,6 +188,13 @@ export default function DemandesAgrementPage() {
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(0, 0, 0);
       doc.text('Dans l\'attente de votre réponse favorable, nous vous prions d\'agréer, Monsieur, l\'expression de nos salutations distinguées.', margin, pageHeight - 50);
+
+      // Pagination sur toutes les pages
+      const totalPages = doc.internal.pages.length - 1;
+      for (let i = 1; i <= totalPages; i++) {
+        doc.setPage(i);
+        addPagination(doc, i, totalPages, template);
+      }
 
       doc.save(`Demande_Agrement_${demande.libelle}.pdf`);
 

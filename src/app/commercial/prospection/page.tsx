@@ -162,21 +162,21 @@ export default function ProspectionPage() {
         body: tableData,
         margin: { top: yPos, left: margin, right: template.marges.droite, bottom: template.marges.bas },
         columnStyles: {
-          0: { cellWidth: 12, halign: 'center' },
-          1: { cellWidth: 35 },
-          2: { cellWidth: 40 },
-          3: { cellWidth: 28 },
-          4: { cellWidth: 22 },
-          5: { cellWidth: 22 },
-          6: { cellWidth: 28 },
-          7: { cellWidth: 28 },
-          8: { cellWidth: 28 },
+          0: { cellWidth: 10, halign: 'center' },
+          1: { cellWidth: 40 },
+          2: { cellWidth: 45 },
+          3: { cellWidth: 30 },
+          4: { cellWidth: 25 },
+          5: { cellWidth: 25 },
+          6: { cellWidth: 30 },
+          7: { cellWidth: 30 },
+          8: { cellWidth: 30 },
         },
       });
 
       autoTable(doc, tableConfig as any);
 
-      // Pagination
+      // Pagination sur toutes les pages
       const totalPages = doc.internal.pages.length - 1;
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
