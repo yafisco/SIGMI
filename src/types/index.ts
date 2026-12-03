@@ -581,6 +581,7 @@ export interface Devis {
   total_ht: number;
   total_ttc: number;
   notes?: string;
+  facture_id?: string;
   created_by?: string;
   created_by_nom?: string;
   created_at: string;
