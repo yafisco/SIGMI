@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ShoppingCart, Search, Filter, ArrowLeft, Edit, Receipt, Trash2, DollarSign, TrendingUp, Calendar, BarChart3 } from 'lucide-react';
+import { FileText, Search, Filter, ArrowLeft, Edit, Receipt, Trash2, DollarSign, TrendingUp, Calendar, BarChart3, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
 import PoleSelector from '@/components/PoleSelector';
@@ -37,18 +37,35 @@ export default function VentesHistoriquePage() {
     return matchesSearch && matchesPole;
   });
 
-  // Calcul des métriques
-  const totalCA = ventes.reduce((sum, v) => sum + (v.total || 0), 0);
-  const nombreVentes = ventes.length;
-  const venteMoyenne = nombreVentes > 0 ? totalCA / nombreVentes : 0;
+  // Calcul des métriques (exclure proformas)
+  const factures = ventes.filter(v => v.type_document !== 'proforma');
+  const totalCA = factures.reduce((sum, v) => sum + (v.total || 0), 0);
+  const facturesEmises = factures.length;
+
+  // Reste à recouvrer (total - total payé)
+  const resteARecouvrer = factures.reduce((sum, v) => {
+    const paye = v.total_paye || 0;
+    return sum + (v.total - paye);
+  }, 0);
+
+  // Factures en retard (date d'échéance dépassée et non payée)
+  const facturesEnRetard = factures.filter(v => {
+    if (!v.date_echeance) return false;
+    const dateEcheance = new Date(v.date_echeance);
+    const aujourdHui = new Date();
+    const estEnRetard = dateEcheance < aujourdHui;
+    const estNonPayee = v.statut !== 'payee' && v.statut !== 'annulee';
+    return estEnRetard && estNonPayee;
+  });
+  const facturesEnRetardCount = facturesEnRetard.length;
+  const facturesEnRetardMontant = facturesEnRetard.reduce((sum, v) => sum + (v.total - (v.total_paye || 0)), 0);
 
   const currentMonth = new Date().getMonth();
   const currentYear = new Date().getFullYear();
-  const ventesDuMois = ventes.filter(v => {
+  const ventesDuMois = factures.filter(v => {
     const date = new Date(v.date);
     return date.getMonth() === currentMonth && date.getFullYear() === currentYear;
   });
-  const ventesMoisCount = ventesDuMois.length;
   const ventesMoisCA = ventesDuMois.reduce((sum, v) => sum + (v.total || 0), 0);
 
   const handleDelete = async (id: string, numero: string) => {
@@ -127,7 +144,7 @@ export default function VentesHistoriquePage() {
         >
           <Link href="/gestion-commerciale/ventes/create">
             <Button className="bg-gradient-to-r from-[#D4AF37] to-[#B89B6E] text-white">
-              <ShoppingCart className="w-4 h-4 mr-2" />
+              <FileText className="w-4 h-4 mr-2" />
               Nouvelle facture
             </Button>
           </Link>
@@ -155,7 +172,7 @@ export default function VentesHistoriquePage() {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15 }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8"
         >
           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-lg">
             <div className="flex items-center justify-between mb-4">
@@ -175,31 +192,46 @@ export default function VentesHistoriquePage() {
           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-lg">
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#D4AF37] to-[#B89B6E] flex items-center justify-center">
-                <ShoppingCart className="w-6 h-6 text-white" />
+                <FileText className="w-6 h-6 text-white" />
               </div>
               <span className="text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded-full">
                 +0%
               </span>
             </div>
             <h3 className="text-2xl font-bold text-slate-900 mb-1">
-              {nombreVentes}
+              {facturesEmises}
             </h3>
-            <p className="text-sm text-slate-600">Nombre de ventes</p>
+            <p className="text-sm text-slate-600">Factures émises</p>
           </div>
 
           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-lg">
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#10B981] to-[#059669] flex items-center justify-center">
-                <TrendingUp className="w-6 h-6 text-white" />
+                <DollarSign className="w-6 h-6 text-white" />
               </div>
-              <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-1 rounded-full">
-                Moyenne
+              <span className="text-xs font-semibold text-orange-600 bg-orange-50 px-2 py-1 rounded-full">
+                À recouvrer
               </span>
             </div>
             <h3 className="text-2xl font-bold text-slate-900 mb-1">
-              {venteMoyenne.toLocaleString('fr-FR')} FCFA
+              {resteARecouvrer.toLocaleString('fr-FR')} FCFA
             </h3>
-            <p className="text-sm text-slate-600">Panier moyen</p>
+            <p className="text-sm text-slate-600">Reste à recouvrer</p>
+          </div>
+
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#EF4444] to-[#DC2626] flex items-center justify-center">
+                <AlertCircle className="w-6 h-6 text-white" />
+              </div>
+              <span className="text-xs font-semibold text-red-600 bg-red-50 px-2 py-1 rounded-full">
+                Urgent
+              </span>
+            </div>
+            <h3 className="text-2xl font-bold text-slate-900 mb-1">
+              {facturesEnRetardCount}
+            </h3>
+            <p className="text-sm text-slate-600">Factures en retard</p>
           </div>
 
           <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-lg">
@@ -214,7 +246,7 @@ export default function VentesHistoriquePage() {
             <h3 className="text-2xl font-bold text-slate-900 mb-1">
               {ventesMoisCA.toLocaleString('fr-FR')} FCFA
             </h3>
-            <p className="text-sm text-slate-600">CA du mois ({ventesMoisCount} ventes)</p>
+            <p className="text-sm text-slate-600">CA du mois</p>
           </div>
         </motion.div>
 
