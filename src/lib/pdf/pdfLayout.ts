@@ -1,0 +1,251 @@
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { supabase } from '@/lib/supabase';
+
+// Configuration des templates PDF
+export interface PDFTemplate {
+  path: string;
+  orientation: 'portrait' | 'landscape';
+  marges: {
+    haut: number;
+    bas: number;
+    gauche: number;
+    droite: number;
+  };
+}
+
+export const PDF_TEMPLATES: Record<string, PDFTemplate> = {
+  portrait: {
+    path: 'pdf/template_lettre_groupmi.png',
+    orientation: 'portrait',
+    marges: { haut: 50, bas: 30, gauche: 20, droite: 20 },
+  },
+  paysage: {
+    path: 'pdf/template_paysage_groupmi.png',
+    orientation: 'landscape',
+    marges: { haut: 42, bas: 25, gauche: 15, droite: 15 },
+  },
+  madina: {
+    path: 'pdf/fond_facture_madina_infotech.jpeg',
+    orientation: 'portrait',
+    marges: { haut: 55, bas: 45, gauche: 18, droite: 18 },
+  },
+  facture_groupmi: {
+    path: 'pdf/fond_facture_groupmi.png',
+    orientation: 'portrait',
+    marges: { haut: 50, bas: 35, gauche: 15, droite: 15 },
+  },
+};
+
+// Cache des images de fond
+const imageCache = new Map<string, string>();
+
+/**
+ * Charger une image de fond depuis Supabase Storage
+ */
+async function loadTemplateImage(path: string): Promise<string | null> {
+  // Vérifier le cache
+  if (imageCache.has(path)) {
+    return imageCache.get(path)!;
+  }
+
+  try {
+    // Générer une URL signée pour accéder à l'image
+    const { data, error } = await supabase.storage
+      .from('templates')
+      .createSignedUrl(path, 3600); // 1 heure
+
+    if (error) throw error;
+
+    // Charger l'image
+    const response = await fetch(data.signedUrl);
+    const blob = await response.blob();
+
+    // Convertir en base64
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+
+    // Mettre en cache
+    imageCache.set(path, base64);
+    return base64;
+  } catch (error) {
+    console.error(`Erreur lors du chargement du template ${path}:`, error);
+    return null;
+  }
+}
+
+/**
+ * Créer un document PDF avec un template de fond
+ */
+export async function createPDFWithTemplate(
+  templateKey: string,
+  options: {
+    title?: string;
+    date?: string;
+    orientation?: 'portrait' | 'landscape';
+  } = {}
+): Promise<jsPDF> {
+  const template = PDF_TEMPLATES[templateKey];
+  if (!template) {
+    throw new Error(`Template "${templateKey}" non trouvé`);
+  }
+
+  const orientation = options.orientation || template.orientation;
+  const doc = new jsPDF(orientation === 'landscape' ? 'l' : 'p', 'mm', 'a4');
+
+  // Charger l'image de fond
+  const base64Image = await loadTemplateImage(template.path);
+
+  if (base64Image) {
+    // Dessiner l'image de fond en pleine page
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    doc.addImage(base64Image, 'PNG', 0, 0, pageWidth, pageHeight);
+  }
+
+  return doc;
+}
+
+/**
+ * Ajouter un titre centré sur le document
+ */
+export function addCenteredTitle(
+  doc: jsPDF,
+  title: string,
+  yPos: number,
+  fontSize: number = 18
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFontSize(fontSize);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(0, 0, 0);
+  const titleWidth = doc.getTextWidth(title);
+  doc.text(title.toUpperCase(), (pageWidth - titleWidth) / 2, yPos);
+  return yPos + fontSize + 5;
+}
+
+/**
+ * Ajouter les métadonnées (date, total, filtres)
+ */
+export function addMetadata(
+  doc: jsPDF,
+  yPos: number,
+  metadata: {
+    date?: string;
+    total?: string;
+    filters?: string[];
+  },
+  margin: number = 15
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+
+  if (metadata.date) {
+    doc.text(`Date : ${metadata.date}`, margin, yPos);
+  }
+
+  if (metadata.total) {
+    doc.text(`Total : ${metadata.total}`, pageWidth - margin - 20, yPos, { align: 'right' });
+  }
+
+  if (metadata.filters && metadata.filters.length > 0) {
+    yPos += 6;
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Filtres : ${metadata.filters.join(', ')}`, margin, yPos);
+  }
+
+  return yPos + 12;
+}
+
+/**
+ * Ajouter la pagination (Page X / Y)
+ */
+export function addPagination(
+  doc: jsPDF,
+  pageNumber: number,
+  totalPages: number,
+  template: PDFTemplate
+): void {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = template.marges.droite;
+
+  doc.setFontSize(8);
+  doc.setTextColor(150, 150, 150);
+  doc.text(`Page ${pageNumber} / ${totalPages}`, pageWidth - margin - 20, pageHeight - template.marges.bas - 5, {
+    align: 'right',
+  });
+}
+
+/**
+ * Configurer un tableau avec le style standard SIGMI
+ */
+export function getStandardTableConfig(options: {
+  startY: number;
+  head: string[][];
+  body: any[][];
+  margin?: { top: number; left: number; right: number; bottom: number };
+  columnStyles?: Record<number, any>;
+}) {
+  return {
+    startY: options.startY,
+    head: options.head,
+    body: options.body,
+    theme: 'grid',
+    headStyles: {
+      fillColor: [60, 60, 60],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 10,
+      cellPadding: 6,
+      halign: 'center',
+      valign: 'middle',
+    },
+    styles: {
+      fontSize: 9,
+      cellPadding: 5,
+      halign: 'left',
+      valign: 'middle',
+      lineColor: [200, 200, 200],
+      lineWidth: 0.1,
+      overflow: 'linebreak',
+    },
+    alternateRowStyles: {
+      fillColor: [245, 245, 245],
+    },
+    margin: options.margin || { top: 15, left: 15, right: 15, bottom: 30 },
+    columnStyles: options.columnStyles || {},
+  };
+}
+
+/**
+ * Fonction utilitaire pour formater les montants
+ */
+export function formatMontant(montant: number): string {
+  return montant.toLocaleString('fr-FR') + ' FCFA';
+}
+
+/**
+ * Fonction utilitaire pour formater les dates
+ */
+export function formatDate(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleDateString('fr-FR');
+}
+
+/**
+ * Fonction utilitaire pour formater les valeurs vides
+ */
+export function formatValeur(valeur: any): string {
+  if (valeur === null || valeur === undefined || valeur === '') {
+    return '—';
+  }
+  return String(valeur);
+}
