@@ -184,10 +184,7 @@ export default function CreateVentePage() {
         client_id: selectedClient,
         pole: selectedPole as Pole,
         total,
-        statut,
-        mode_paiement: modePaiement || null,
-        montant_paye: statut === 'payée' ? total : 0,
-        date_paiement: statut === 'payée' ? new Date().toISOString() : null,
+        statut: 'brouillon',
       }).select().single();
 
       if (venteError) throw venteError;
@@ -459,42 +456,6 @@ export default function CreateVentePage() {
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Mode de paiement */}
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Mode de paiement
-                </label>
-                <select
-                  value={modePaiement}
-                  onChange={(e) => setModePaiement(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                >
-                  <option value="">Non spécifié</option>
-                  <option value="espèces">Espèces</option>
-                  <option value="virement">Virement</option>
-                  <option value="chèque">Chèque</option>
-                  <option value="Wave">Wave</option>
-                  <option value="Orange Money">Orange Money</option>
-                </select>
-              </div>
-
-              {/* Statut */}
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Statut
-                </label>
-                <select
-                  value={statut}
-                  onChange={(e) => setStatut(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                >
-                  <option value="émise">Émise</option>
-                  <option value="en cours de paiement">En cours de paiement</option>
-                  <option value="payée">Payée</option>
-                  <option value="impayée">Impayée</option>
-                </select>
               </div>
 
               {/* Bouton enregistrer */}
