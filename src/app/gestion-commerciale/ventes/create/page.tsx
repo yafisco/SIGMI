@@ -261,6 +261,37 @@ export default function CreateVentePage() {
         >
           <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-lg">
             <div className="space-y-6">
+              {/* Entité émettrice */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Entité émettrice *
+                </label>
+                <select
+                  value={selectedEntite}
+                  onChange={(e) => setSelectedEntite(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                >
+                  {entites.map((e) => (
+                    <option key={e.id} value={e.id}>{e.nom}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Type de document */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-2">
+                  Type de document *
+                </label>
+                <select
+                  value={selectedTypeDocument}
+                  onChange={(e) => setSelectedTypeDocument(e.target.value as 'facture' | 'proforma')}
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                >
+                  <option value="facture">Facture</option>
+                  <option value="proforma">Facture proforma</option>
+                </select>
+              </div>
+
               {/* Client */}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
