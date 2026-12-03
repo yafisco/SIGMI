@@ -1,6 +1,9 @@
 -- Mettre à jour l'enum statut de la table ventes pour inclure les nouveaux statuts
 -- Cette migration est rétrocompatible : les factures existantes seront mappées
 
+-- D'abord, supprimer la contrainte de défaut sur statut
+ALTER TABLE ventes ALTER COLUMN statut DROP DEFAULT;
+
 -- D'abord, créer un type enum temporaire
 DO $$
 BEGIN
@@ -29,6 +32,9 @@ ALTER TYPE vente_statut_new RENAME TO vente_statut;
 -- Recréer la contrainte check
 ALTER TABLE ventes DROP CONSTRAINT IF EXISTS check_statut;
 ALTER TABLE ventes ADD CONSTRAINT check_statut CHECK (statut IN ('brouillon', 'emise', 'partiellement_payee', 'payee', 'en_retard', 'annulee'));
+
+-- Remettre la contrainte de défaut
+ALTER TABLE ventes ALTER COLUMN statut SET DEFAULT 'brouillon';
 
 -- Commentaire
 COMMENT ON COLUMN ventes.statut IS 'Statut de la facture : brouillon, emise, partiellement_payee, payee, en_retard, annulee';
