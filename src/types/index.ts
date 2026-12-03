@@ -480,6 +480,7 @@ export interface DashboardStats {
 
 export type DevisStatut = 'brouillon' | 'envoyé' | 'accepté' | 'refusé';
 export type VenteModePaiement = 'especes' | 'cheque' | 'virement' | 'mobile_money' | 'carte';
+export type VenteStatut = 'brouillon' | 'emise' | 'partiellement_payee' | 'payee' | 'en_retard' | 'annulee';
 export type AchatStatut = 'en_cours' | 'reçu' | 'annulé';
 export type MouvementType = 'entree' | 'sortie' | 'ajustement';
 export type MouvementSource = 'achat' | 'vente' | 'ajustement';
@@ -625,6 +626,16 @@ export interface Vente {
   created_by?: string;
   created_by_nom?: string;
   bon_livraison_id?: string;
+  entite_emettrice_id?: string;
+  type_document?: 'facture' | 'proforma' | 'avoir';
+  numero_facture?: string;
+  date_echeance?: string;
+  reference?: string;
+  reference_devis?: string;
+  notes_client?: string;
+  notes_internes?: string;
+  statut?: VenteStatut;
+  total_paye?: number;
   created_at: string;
 }
 
