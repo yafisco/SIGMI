@@ -117,10 +117,7 @@ export default function DemandesAgrementPage() {
       const margin = template.marges.gauche;
       let yPos = template.marges.haut;
 
-      // Titre
-      yPos = addCenteredTitle(doc, 'DEMANDE D\'AGRÉMENT', yPos);
-
-      // Référence et destinataire
+      // Pas de titre - commencer directement avec référence et destinataire
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(60, 60, 60);
@@ -144,11 +141,13 @@ export default function DemandesAgrementPage() {
         yPos += 12;
       }
 
-      // Contenu
+      // Contenu - utiliser toute la largeur disponible
       if (demande.decision) {
         doc.setFontSize(10);
         doc.setTextColor(50, 50, 50);
-        const contenuLines = doc.splitTextToSize(demande.decision, 170);
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const contentWidth = pageWidth - margin - template.marges.droite;
+        const contenuLines = doc.splitTextToSize(demande.decision, contentWidth);
         contenuLines.forEach((line: string) => {
           doc.text(line, margin, yPos);
           yPos += 6;
