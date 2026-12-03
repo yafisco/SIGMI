@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatValeur, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
+import autoTable from 'jspdf-autotable';
 
 interface Prospect {
   id: string;
@@ -173,7 +174,7 @@ export default function ProspectionPage() {
         },
       });
 
-      autoTable(doc, tableConfig);
+      autoTable(doc, tableConfig as any);
 
       // Pagination
       const totalPages = doc.internal.pages.length - 1;
