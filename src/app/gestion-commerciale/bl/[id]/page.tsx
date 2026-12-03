@@ -7,6 +7,7 @@ import { ArrowLeft, Edit, Eye, Download, Printer, Upload, RefreshCw, Trash2, Che
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { generateBLPDF } from '@/lib/pdf/blPdfGenerator';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 
@@ -112,14 +113,50 @@ export default function BLDetailPage() {
   };
 
   const handleDownloadPDF = async () => {
-    // TODO: Implémenter génération PDF BL avec pdfLayout
-    await Swal.fire({
-      title: 'Info',
-      text: 'Génération PDF BL à implémenter',
-      icon: 'info',
-      confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
-      customClass: SWEETALERT_CONFIG.customClass,
-    });
+    if (!bl) return;
+
+    try {
+      const blData = {
+        numero: bl.numero || 'Brouillon',
+        date_livraison: bl.date_livraison,
+        client_nom: bl.client_nom || 'Client',
+        adresse_livraison: bl.adresse_livraison,
+        contact_livraison: bl.contact_livraison,
+        facture_numero: bl.facture_numero,
+        ref_bon_commande_client: bl.ref_bon_commande_client,
+        livreur: bl.livreur,
+        mode_livraison: bl.mode_livraison,
+        observations: bl.observations,
+        lignes: lignes.map(l => ({
+          designation: l.designation,
+          description: l.description,
+          qte_commandee: l.qte_commandee,
+          qte_livree: l.qte_livree,
+          numeros_serie: l.numeros_serie?.map(ns => ns.numero_serie),
+        })),
+        estBrouillon: bl.statut === 'brouillon',
+      };
+
+      const doc = await generateBLPDF(blData);
+      const clientName = bl.client_nom?.replace(/[^a-zA-Z0-9]/g, '_') || 'Client';
+      doc.save(`BL_${bl.numero || 'Brouillon'}_${clientName}.pdf`);
+
+      await Swal.fire({
+        title: 'Succès !',
+        text: 'Le PDF du BL a été généré',
+        icon: 'success',
+        confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+    } catch (error) {
+      await Swal.fire({
+        title: 'Erreur',
+        text: 'Erreur lors de la génération du PDF',
+        icon: 'error',
+        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+    }
   };
 
   const handleUploadBLSigne = async () => {
