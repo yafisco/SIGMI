@@ -117,7 +117,10 @@ export default function DemandesAgrementPage() {
       const margin = template.marges.gauche;
       let yPos = template.marges.haut;
 
-      // Pas de titre - commencer directement avec référence et destinataire
+      // Espace entre l'en-tête et le corps du document
+      yPos += 10;
+
+      // Référence et destinataire
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(60, 60, 60);
@@ -128,37 +131,57 @@ export default function DemandesAgrementPage() {
 
       if (reference) {
         doc.text(`Réf.: ${reference}`, margin, yPos);
-        yPos += 8;
+        yPos += 10;
       }
 
       if (demande.destinataire) {
         doc.text(`Destinataire: ${demande.destinataire}`, margin, yPos);
-        yPos += 8;
+        yPos += 10;
       }
 
+      // OBJET souligné et en gras
       if (objet) {
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(0, 0, 0);
         doc.text(`Objet: ${objet}`, margin, yPos);
-        yPos += 12;
+        // Souligner
+        const textWidth = doc.getTextWidth(`Objet: ${objet}`);
+        doc.line(margin, yPos + 1, margin + textWidth, yPos + 1);
+        yPos += 15;
       }
 
-      // Contenu - utiliser toute la largeur disponible
+      // Contenu - espacement augmenté et utilisation de toute la largeur
       if (demande.decision) {
-        doc.setFontSize(10);
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'normal');
         doc.setTextColor(50, 50, 50);
         const pageWidth = doc.internal.pageSize.getWidth();
         const contentWidth = pageWidth - margin - template.marges.droite;
         const contenuLines = doc.splitTextToSize(demande.decision, contentWidth);
         contenuLines.forEach((line: string) => {
           doc.text(line, margin, yPos);
-          yPos += 6;
+          yPos += 8; // Espacement augmenté
         });
       }
 
-      // Formule de politesse
-      yPos += 15;
+      // Formule de politesse - pas sur la première page
+      const pageCount = doc.internal.pages.length;
+      const currentPage = doc.internal.getCurrentPageInfo().pageNumber;
+      
+      // Ajouter une nouvelle page pour la signature si nécessaire
+      if (currentPage === pageCount) {
+        doc.addPage();
+      }
+
+      // Footer tout en bas du document
+      const lastPage = doc.internal.pages.length;
+      doc.setPage(lastPage);
+      const pageHeight = doc.internal.pageSize.getHeight();
+      
       doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
       doc.setTextColor(0, 0, 0);
-      doc.text('Dans l\'attente de votre réponse favorable, nous vous prions d\'agréer, Monsieur, l\'expression de nos salutations distinguées.', margin, yPos);
+      doc.text('Dans l\'attente de votre réponse favorable, nous vous prions d\'agréer, Monsieur, l\'expression de nos salutations distinguées.', margin, pageHeight - 50);
 
       doc.save(`Demande_Agrement_${demande.libelle}.pdf`);
 
