@@ -164,19 +164,18 @@ export default function DemandesAgrementPage() {
         });
       }
 
-      // Formule de politesse - pas sur la première page
-      const pageCount = doc.internal.pages.length;
-      const currentPage = doc.internal.getCurrentPageInfo().pageNumber;
+      // Formule de politesse - ajouter à la fin du document
+      const pageCount = doc.internal.pages.length - 1; // jsPDF pages array includes a dummy first page
       
-      // Ajouter une nouvelle page pour la signature si nécessaire
-      if (currentPage === pageCount) {
-        doc.addPage();
-      }
-
-      // Footer tout en bas du document
-      const lastPage = doc.internal.pages.length;
-      doc.setPage(lastPage);
+      // S'assurer qu'on est sur la dernière page
+      doc.setPage(pageCount);
       const pageHeight = doc.internal.pageSize.getHeight();
+      
+      // Vérifier s'il y a assez d'espace pour la formule de politesse
+      if (yPos > pageHeight - 60) {
+        doc.addPage();
+        yPos = template.marges.haut;
+      }
       
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
