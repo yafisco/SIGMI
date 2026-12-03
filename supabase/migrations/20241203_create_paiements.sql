@@ -23,8 +23,13 @@ CREATE TABLE paiements (
 );
 
 -- Ajouter la clé étrangère après création de la table
-ALTER TABLE paiements ADD CONSTRAINT fk_paiements_vente 
+DO $$
+BEGIN
+  ALTER TABLE paiements ADD CONSTRAINT fk_paiements_vente 
   FOREIGN KEY (vente_id) REFERENCES ventes(id) ON DELETE CASCADE;
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
 
 -- Contrainte check pour le mode de paiement
 ALTER TABLE paiements ADD CONSTRAINT check_mode_paiement CHECK (
