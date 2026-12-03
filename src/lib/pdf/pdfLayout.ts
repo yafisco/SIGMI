@@ -50,15 +50,18 @@ async function loadTemplateImage(path: string): Promise<string | null> {
   }
 
   try {
-    // Générer une URL signée pour accéder à l'image
-    const { data, error } = await supabase.storage
+    // Essayer d'abord avec l'URL publique
+    const { data: publicUrlData } = supabase.storage
       .from('templates')
-      .createSignedUrl(path, 3600); // 1 heure
+      .getPublicUrl(path);
 
-    if (error) throw error;
+    console.log('Chargement template depuis URL publique:', publicUrlData.publicUrl);
 
     // Charger l'image
-    const response = await fetch(data.signedUrl);
+    const response = await fetch(publicUrlData.publicUrl);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
     const blob = await response.blob();
 
     // Convertir en base64
@@ -71,6 +74,7 @@ async function loadTemplateImage(path: string): Promise<string | null> {
 
     // Mettre en cache
     imageCache.set(path, base64);
+    console.log('Template chargé avec succès:', path);
     return base64;
   } catch (error) {
     console.error(`Erreur lors du chargement du template ${path}:`, error);
