@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { createPDFWithTemplate, addCenteredTitle, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
 import { emailService } from '@/lib/services/emailService';
 
 interface DemandeAgrement {
@@ -111,17 +111,55 @@ export default function DemandesAgrementPage() {
 
   const handleDownloadPDF = async (demande: DemandeAgrement) => {
     try {
+      const template = PDF_TEMPLATES.portrait;
+      const doc = await createPDFWithTemplate('portrait');
+
+      const margin = template.marges.gauche;
+      let yPos = template.marges.haut;
+
+      // Titre
+      yPos = addCenteredTitle(doc, 'DEMANDE D\'AGRÉMENT', yPos);
+
+      // Référence et destinataire
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+
       const libelleParts = demande.libelle.split(' - ');
       const reference = libelleParts.length > 1 ? libelleParts[0] : '';
       const objet = libelleParts.length > 1 ? libelleParts.slice(1).join(' - ') : demande.libelle;
 
-      const doc = await generateGMITPDF({
-        type: 'demande_agrement',
-        numero: reference || '',
-        objet: objet,
-        contenu: demande.decision || '',
-        destinataire: demande.destinataire || '',
-      });
+      if (reference) {
+        doc.text(`Réf.: ${reference}`, margin, yPos);
+        yPos += 8;
+      }
+
+      if (demande.destinataire) {
+        doc.text(`Destinataire: ${demande.destinataire}`, margin, yPos);
+        yPos += 8;
+      }
+
+      if (objet) {
+        doc.text(`Objet: ${objet}`, margin, yPos);
+        yPos += 12;
+      }
+
+      // Contenu
+      if (demande.decision) {
+        doc.setFontSize(10);
+        doc.setTextColor(50, 50, 50);
+        const contenuLines = doc.splitTextToSize(demande.decision, 170);
+        contenuLines.forEach((line: string) => {
+          doc.text(line, margin, yPos);
+          yPos += 6;
+        });
+      }
+
+      // Formule de politesse
+      yPos += 15;
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      doc.text('Dans l\'attente de votre réponse favorable, nous vous prions d\'agréer, Monsieur, l\'expression de nos salutations distinguées.', margin, yPos);
 
       doc.save(`Demande_Agrement_${demande.libelle}.pdf`);
 
