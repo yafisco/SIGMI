@@ -60,7 +60,8 @@ async function loadTemplateImage(path: string): Promise<string | null> {
     // Charger l'image
     const response = await fetch(publicUrlData.publicUrl);
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      console.warn(`HTTP ${response.status} pour ${path}, fallback activé`);
+      return null;
     }
     const blob = await response.blob();
 
@@ -77,7 +78,7 @@ async function loadTemplateImage(path: string): Promise<string | null> {
     console.log('Template chargé avec succès:', path);
     return base64;
   } catch (error) {
-    console.error(`Erreur lors du chargement du template ${path}:`, error);
+    console.warn(`Erreur lors du chargement du template ${path}, fallback activé:`, error);
     return null;
   }
 }
