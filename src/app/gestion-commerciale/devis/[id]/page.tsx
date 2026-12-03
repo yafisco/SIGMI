@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import type { Devis, LigneDevis } from '@/types';
-import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatDate, formatMontant, formatValeur } from '@/lib/pdf/pdfLayout';
+import autoTable from 'jspdf-autotable';
 import { invoiceService } from '@/lib/services/invoiceService';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
@@ -65,29 +66,54 @@ export default function DevisDetailPage() {
 
   const handleDownloadPDF = async () => {
     if (!devis) return;
-    
+
     try {
-      const lignesText = lignes.map(l => `${l.designation} x${l.quantite} : ${(l.quantite * l.prix_unitaire).toLocaleString('fr-FR')} FCFA`).join('\n');
-      
-      const doc = await generateGMITPDF({
-        type: 'facture',
-        numero: devis.numero,
-        titre: 'DEVIS',
-        date: new Date(devis.date).toLocaleDateString('fr-FR'),
-        client: devis.client_nom || 'Client',
-        objet: 'Devis client',
-        contenu: lignesText,
-        montant: devis.total_ttc,
-        data: {
-          'Date de validité': devis.date_validite ? new Date(devis.date_validite).toLocaleDateString('fr-FR') : 'Non spécifiée',
-          'Total HT': `${devis.total_ht.toLocaleString('fr-FR')} FCFA`,
-          'TTC (18%)': `${devis.total_ttc.toLocaleString('fr-FR')} FCFA`,
-          'Nombre de lignes': lignes.length.toString(),
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF();
+
+      await createPDFWithTemplate(doc, 'portrait');
+
+      addCenteredTitle(doc, `DEVIS N° ${devis.numero}`, 15);
+      addMetadata(doc, {
+        'Date': formatDate(devis.date),
+        'Client': devis.client_nom || 'Client',
+        'Validité': devis.date_validite ? formatDate(devis.date_validite) : 'Non définie',
+      }, 25);
+
+      const tableData = lignes.map((ligne, index) => [
+        (index + 1).toString(),
+        ligne.designation,
+        ligne.quantite.toString(),
+        formatMontant(ligne.prix_unitaire),
+        formatMontant(ligne.quantite * ligne.prix_unitaire),
+      ]);
+
+      autoTable(doc, {
+        ...getStandardTableConfig(),
+        startY: 35,
+        head: [['#', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
+        body: tableData,
+        foot: [
+          ['', '', 'Total HT', formatMontant(devis.total_ht)],
+          ['', '', 'TTC (18%)', formatMontant(devis.total_ttc)],
+        ],
+        styles: {
+          ...getStandardTableConfig().styles,
+          halign: 'right',
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 10 },
+          1: { halign: 'left', cellWidth: 70 },
+          2: { halign: 'center', cellWidth: 25 },
+          3: { halign: 'right', cellWidth: 35 },
+          4: { halign: 'right', cellWidth: 35 },
         },
       });
-      
+
+      addPagination(doc);
+
       doc.save(`Devis_${devis.numero}.pdf`);
-      
+
       await Swal.fire({
         title: 'Succès !',
         text: 'Le devis a été téléchargé',
