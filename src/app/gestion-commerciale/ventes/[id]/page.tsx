@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { generateInvoicePdf } from '@/lib/pdf/invoicePdfGenerator';
 import { paymentService } from '@/lib/services/paymentService';
+import { entiteService } from '@/lib/services/entiteService';
 import PaymentModal from '@/components/PaymentModal';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
@@ -77,26 +79,36 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      const lignesText = lignes.map(l =>
-        `${l.produits?.reference || 'N/A'} - ${l.produits?.designation || 'N/A'} : ${l.quantite} x ${l.prix_unitaire.toLocaleString('fr-FR')} FCFA = ${(l.quantite * l.prix_unitaire).toLocaleString('fr-FR')} FCFA`
-      ).join('\n');
+      // Charger l'entité émettrice
+      const entite = vente.entite_emettrice_id
+        ? await entiteService.getById(vente.entite_emettrice_id)
+        : await entiteService.getDefault();
 
-      const doc = await generateGMITPDF({
-        type: 'rapport',
-        titre: `Vente ${vente.numero}`,
-        date: new Date(vente.date).toLocaleDateString('fr-FR'),
-        objet: `Vente pour ${vente.client_nom || 'Client inconnu'}`,
-        contenu: lignesText,
-        data: {
-          'Client': vente.client_nom || 'Client inconnu',
-          'Date': new Date(vente.date).toLocaleDateString('fr-FR'),
-          'Mode de paiement': vente.mode_paiement,
-          'Nombre d\'articles': lignes.length.toString(),
-          'Total': `${vente.total.toLocaleString('fr-FR')} FCFA`,
-        },
+      if (!entite) {
+        await Swal.fire({
+          title: 'Erreur',
+          text: 'Impossible de charger l\'entité émettrice.',
+          icon: 'error',
+          confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+        return;
+      }
+
+      // Générer le PDF avec la configuration dynamique
+      const pdf = await generateInvoicePdf(vente, lignes, entite, {
+        paye: totalPaye,
+        reste: vente.total - totalPaye,
       });
 
-      doc.save(`Vente_${vente.numero}.pdf`);
+      // Télécharger le PDF
+      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${vente.numero_facture || vente.numero}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
 
       await Swal.fire({
         title: 'Succès !',
