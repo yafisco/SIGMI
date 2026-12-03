@@ -1084,3 +1084,46 @@ export interface CreatePieceJointeInput {
   taille_octets: number;
   chemin_stockage: string;
 }
+
+// === ENTITÉS ÉMETTRICES ===
+
+export interface EntiteEmettrice {
+  id: string;
+  nom: string;
+  prefixe: string;
+  fond_image?: string | null;
+  rc: string;
+  ninea: string;
+  marges: {
+    haut: number;
+    bas: number;
+    cotes: number;
+  };
+  colonnes_pdf: string[];
+  libelle_total: string;
+  est_defaut: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MargesPDF {
+  haut: number;
+  bas: number;
+  cotes: number;
+}
+
+export interface CreateEntiteEmettriceInput {
+  nom: string;
+  prefixe: string;
+  fond_image?: string;
+  rc: string;
+  ninea: string;
+  marges?: MargesPDF;
+  colonnes_pdf?: string[];
+  libelle_total?: string;
+  est_defaut?: boolean;
+}
+
+export interface UpdateEntiteEmettriceInput extends Partial<CreateEntiteEmettriceInput> {
+  id: string;
+}
