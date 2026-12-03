@@ -7,7 +7,8 @@ import { ArrowLeft, ShoppingCart, Edit, Receipt, Printer, Download, Package, Dol
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatDate, formatMontant } from '@/lib/pdf/pdfLayout';
+import autoTable from 'jspdf-autotable';
 import { paymentService } from '@/lib/services/paymentService';
 import PaymentModal from '@/components/PaymentModal';
 import Swal from 'sweetalert2';
@@ -77,26 +78,52 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      const lignesText = lignes.map(l =>
-        `${l.produits?.reference || 'N/A'} - ${l.produits?.designation || 'N/A'} : ${l.quantite} x ${l.prix_unitaire.toLocaleString('fr-FR')} FCFA = ${(l.quantite * l.prix_unitaire).toLocaleString('fr-FR')} FCFA`
-      ).join('\n');
+      const { jsPDF } = await import('jspdf');
+      const doc = new jsPDF();
 
-      const doc = await generateGMITPDF({
-        type: 'rapport',
-        titre: `Vente ${vente.numero}`,
-        date: new Date(vente.date).toLocaleDateString('fr-FR'),
-        objet: `Vente pour ${vente.client_nom || 'Client inconnu'}`,
-        contenu: lignesText,
-        data: {
-          'Client': vente.client_nom || 'Client inconnu',
-          'Date': new Date(vente.date).toLocaleDateString('fr-FR'),
-          'Mode de paiement': vente.mode_paiement,
-          'Nombre d\'articles': lignes.length.toString(),
-          'Total': `${vente.total.toLocaleString('fr-FR')} FCFA`,
+      await createPDFWithTemplate(doc, 'portrait');
+
+      addCenteredTitle(doc, `FACTURE N° ${vente.numero}`, 15);
+      addMetadata(doc, {
+        'Date': formatDate(vente.date),
+        'Client': vente.client_nom || 'Client',
+        'Mode de paiement': vente.mode_paiement,
+      }, 25);
+
+      const tableData = lignes.map((ligne, index) => [
+        (index + 1).toString(),
+        ligne.produits?.reference || 'N/A',
+        ligne.produits?.designation || 'N/A',
+        ligne.quantite.toString(),
+        formatMontant(ligne.prix_unitaire),
+        formatMontant(ligne.quantite * ligne.prix_unitaire),
+      ]);
+
+      autoTable(doc, {
+        ...getStandardTableConfig(),
+        startY: 35,
+        head: [['#', 'Réf.', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
+        body: tableData,
+        foot: [
+          ['', '', '', '', 'Total', formatMontant(vente.total)],
+        ],
+        styles: {
+          ...getStandardTableConfig().styles,
+          halign: 'right',
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 10 },
+          1: { halign: 'center', cellWidth: 15 },
+          2: { halign: 'left', cellWidth: 60 },
+          3: { halign: 'center', cellWidth: 20 },
+          4: { halign: 'right', cellWidth: 30 },
+          5: { halign: 'right', cellWidth: 30 },
         },
       });
 
-      doc.save(`Vente_${vente.numero}.pdf`);
+      addPagination(doc);
+
+      doc.save(`Facture_${vente.numero}.pdf`);
 
       await Swal.fire({
         title: 'Succès !',
