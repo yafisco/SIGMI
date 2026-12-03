@@ -7,7 +7,10 @@ BEGIN
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS paiements (
+-- Supprimer la table si elle existe déjà (pour corriger)
+DROP TABLE IF EXISTS paiements CASCADE;
+
+CREATE TABLE paiements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   vente_id UUID NOT NULL,
   montant INTEGER NOT NULL,
