@@ -1,7 +1,15 @@
 -- Créer la table paiements pour enregistrer les paiements sur les factures
+-- D'abord, vérifier si la table ventes existe
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'ventes') THEN
+    RAISE EXCEPTION 'La table ventes n''existe pas. Exécutez d''abord les migrations de ventes.';
+  END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS paiements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  vente_id UUID NOT NULL REFERENCES ventes(id) ON DELETE CASCADE,
+  vente_id UUID NOT NULL,
   montant INTEGER NOT NULL,
   date TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   mode VARCHAR(50) NOT NULL,
@@ -10,6 +18,10 @@ CREATE TABLE IF NOT EXISTS paiements (
   created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Ajouter la clé étrangère après création de la table
+ALTER TABLE paiements ADD CONSTRAINT fk_paiements_vente 
+  FOREIGN KEY (vente_id) REFERENCES ventes(id) ON DELETE CASCADE;
 
 -- Contrainte check pour le mode de paiement
 ALTER TABLE paiements ADD CONSTRAINT check_mode_paiement CHECK (
