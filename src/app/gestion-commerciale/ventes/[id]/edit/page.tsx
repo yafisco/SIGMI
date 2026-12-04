@@ -34,7 +34,7 @@ export default function EditVentePage() {
     async function fetchData() {
       const [venteData, lignesData, clientsData, produitsData] = await Promise.all([
         supabase.from('ventes').select('*').eq('id', params.id).single(),
-        supabase.from('lignes_vente').select('*, produits(designation)').eq('vente_id', params.id),
+        supabase.from('lignes_vente').select('*').eq('vente_id', params.id),
         supabase.from('clients').select('id, nom').eq('statut', 'client').order('nom'),
         supabase.from('produits').select('id, designation, prix_unitaire').eq('actif', true).order('designation'),
       ]);
