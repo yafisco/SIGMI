@@ -8,7 +8,6 @@ import { PageHeader } from '@/components/PageHeader';
 import { StatCard } from '@/components/AnimatedCard';
 import Link from 'next/link';
 import { produitsService } from '@/lib/services';
-import { useData } from '@/hooks/useData';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatValeur, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
@@ -20,31 +19,27 @@ export default function ProduitsPage() {
   const [filterStatut, setFilterStatut] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [stats, setStats] = useState<any>(null);
+  const [produits, setProduits] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const { data: produits, refresh } = useData({
-    fetchFn: () => produitsService.getAll(),
-  });
-
-  // Charger les stats
+  // Charger les produits et stats
   useEffect(() => {
-    async function loadStats() {
-      const statsData = await produitsService.getStats();
-      setStats(statsData);
+    async function loadData() {
+      try {
+        const [produitsData, statsData] = await Promise.all([
+          produitsService.getAll(),
+          produitsService.getStats()
+        ]);
+        setProduits(produitsData);
+        setStats(statsData);
+      } catch (error) {
+        console.error('Erreur chargement produits:', error);
+      } finally {
+        setLoading(false);
+      }
     }
-    loadStats();
+    loadData();
   }, []);
-
-  // Abonnement Realtime désactivé temporairement pour corriger le bug de chargement
-  // useEffect(() => {
-  //   const subscription = produitsService.subscribeToChanges(() => {
-  //     refresh();
-  //     produitsService.getStats().then(setStats);
-  //   });
-
-  //   return () => {
-  //     produitsService.unsubscribe();
-  //   };
-  // }, [refresh]);
 
   const filteredProduits = (produits || []).filter(p => {
     const matchesSearch = p.designation.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -85,8 +80,12 @@ export default function ProduitsPage() {
           confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
           customClass: SWEETALERT_CONFIG.customClass,
         });
-        refresh();
-        const statsData = await produitsService.getStats();
+        // Recharger les données
+        const [produitsData, statsData] = await Promise.all([
+          produitsService.getAll(),
+          produitsService.getStats()
+        ]);
+        setProduits(produitsData);
         setStats(statsData);
       } catch (error) {
         await Swal.fire({
