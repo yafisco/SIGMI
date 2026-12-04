@@ -130,8 +130,21 @@ function addFallbackHeaderFooter(doc: jsPDF): void {
   doc.setLineWidth(0.5);
   doc.line(15, 60, pageWidth - 15, 60);
 
-  // Footer - uniquement si pas d'image de fond
-  // Le footer n'est PAS ajouté ici car il doit être géré par l'image de fond ou par addPagination
+  // Footer - affiché uniquement sur la première page quand pas d'image de fond
+  doc.setFontSize(7);
+  doc.setTextColor(100, 100, 100);
+  let footerY = pageHeight - 25;
+  doc.text('Holding GROUP MI', 15, footerY);
+  footerY += 4;
+  doc.text('Dixième RIAOM, Derrière la Manufacture, Thiès, Sénégal', 15, footerY);
+  footerY += 4;
+  doc.text('RC : SN DKR 2026-B-16607', 15, footerY);
+  footerY += 4;
+  doc.text('NINEA : 013042817 2V2', 15, footerY);
+  footerY += 4;
+  doc.text('Tel : 77 450 20 32', 15, footerY);
+  footerY += 4;
+  doc.text('Email : info@madinainfotech.com', 15, footerY);
 }
 
 /**

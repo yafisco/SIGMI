@@ -34,17 +34,17 @@ export default function ProduitsPage() {
     loadStats();
   }, []);
 
-  // Abonnement Realtime
-  useEffect(() => {
-    const subscription = produitsService.subscribeToChanges(() => {
-      refresh();
-      produitsService.getStats().then(setStats);
-    });
+  // Abonnement Realtime désactivé temporairement pour corriger le bug de chargement
+  // useEffect(() => {
+  //   const subscription = produitsService.subscribeToChanges(() => {
+  //     refresh();
+  //     produitsService.getStats().then(setStats);
+  //   });
 
-    return () => {
-      produitsService.unsubscribe();
-    };
-  }, [refresh]);
+  //   return () => {
+  //     produitsService.unsubscribe();
+  //   };
+  // }, [refresh]);
 
   const filteredProduits = (produits || []).filter(p => {
     const matchesSearch = p.designation.toLowerCase().includes(searchTerm.toLowerCase()) ||
