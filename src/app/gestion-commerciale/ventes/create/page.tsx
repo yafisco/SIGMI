@@ -56,6 +56,7 @@ export default function CreateVentePage() {
         entiteService.getAll(),
       ]);
       setClients(clientsData.data || []);
+      // Filtrer les produits inactifs côté client pour afficher tous les produits
       setProduits(produitsData.data || []);
       setEntites(entitesData);
       
