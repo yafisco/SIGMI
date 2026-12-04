@@ -11,7 +11,7 @@ import { useData } from '@/hooks/useData';
 import { clientsService } from '@/lib/services';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { generateGMITPDF } from '@/lib/utils/gmiTemplate';
+import { generateFacturePDF } from '@/lib/pdf/facturePdfGenerator';
 import Link from 'next/link';
 
 export default function FacturationPage() {
@@ -148,24 +148,9 @@ export default function FacturationPage() {
     try {
       const facture = await facturesService.getById(id);
       if (facture) {
-        const doc = await generateGMITPDF({
-          type: 'facture',
-          numero: facture.numero,
-          titre: 'FACTURE',
-          date: new Date(facture.date_emission).toLocaleDateString('fr-FR'),
-          client: facture.client_nom,
-          objet: 'Facture client',
-          contenu: `Montant HT: ${facture.montant_ht.toLocaleString('fr-FR')} FCFA\nTVA: ${facture.tva}%\nMontant TTC: ${facture.montant_ttc.toLocaleString('fr-FR')} FCFA\nStatut: ${facture.statut}`,
-          montant: facture.montant_ttc,
-          data: {
-            'Montant HT': `${facture.montant_ht.toLocaleString('fr-FR')} FCFA`,
-            'TVA': `${facture.tva}%`,
-            'Montant TTC': `${facture.montant_ttc.toLocaleString('fr-FR')} FCFA`,
-            'Statut': facture.statut,
-            'Date échéance': facture.date_echeance ? new Date(facture.date_echeance).toLocaleDateString('fr-FR') : 'N/A',
-          },
-        });
-        
+        const lignes = (facture as any).lignes_facture || [];
+        const entite = (facture as any).pole || 'GROUP MI';
+        const doc = await generateFacturePDF(facture, lignes, entite);
         doc.save(`Facture_${facture.numero}.pdf`);
         
         await Swal.fire({
@@ -188,36 +173,14 @@ export default function FacturationPage() {
   };
 
   const handleExportAll = async () => {
-    try {
-      const doc = await generateGMITPDF({
-        type: 'facture',
-        titre: 'Liste des Factures',
-        date: new Date().toLocaleDateString('fr-FR'),
-        contenu: `Liste complète des factures (${factures?.length || 0})`,
-        data: {
-          'Nombre de factures': (factures?.length || 0).toString(),
-          'Total montants TTC': `${factures?.reduce((sum, f) => sum + f.montant_ttc, 0).toLocaleString('fr-FR')} FCFA`,
-        },
-      });
-      
-      doc.save('Export_Factures.pdf');
-      
-      await Swal.fire({
-        title: 'Succès !',
-        text: 'L\'export a été téléchargé',
-        icon: 'success',
-        confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
-        customClass: SWEETALERT_CONFIG.customClass,
-      });
-    } catch (error) {
-      await Swal.fire({
-        title: 'Erreur',
-        text: 'Erreur lors de l\'export',
-        icon: 'error',
-        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
-        customClass: SWEETALERT_CONFIG.customClass,
-      });
-    }
+    // Export liste désactivé temporairement
+    await Swal.fire({
+      title: 'Info',
+      text: 'Export liste non disponible temporairement',
+      icon: 'info',
+      confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
+      customClass: SWEETALERT_CONFIG.customClass,
+    });
   };
 
   return (
