@@ -17,7 +17,7 @@ export const ventesService = {
   async getById(id: string) {
     const { data, error } = await supabase
       .from('ventes')
-      .select('*, clients(nom), lignes_vente(*)')
+      .select('*, clients(nom), lignes_vente(*, produits(designation))')
       .eq('id', id)
       .single();
     
