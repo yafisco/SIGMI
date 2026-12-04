@@ -25,15 +25,18 @@ export default function ProduitsPage() {
   // Charger les produits et stats
   useEffect(() => {
     async function loadData() {
+      console.log('Début chargement produits...');
       try {
-        const [produitsData, statsData] = await Promise.all([
-          produitsService.getAll(),
-          produitsService.getStats()
-        ]);
+        const produitsData = await produitsService.getAll();
+        console.log('Produits chargés:', produitsData);
         setProduits(produitsData);
+        
+        const statsData = await produitsService.getStats();
+        console.log('Stats chargées:', statsData);
         setStats(statsData);
       } catch (error) {
         console.error('Erreur chargement produits:', error);
+        console.error('Détails erreur:', JSON.stringify(error, null, 2));
       } finally {
         setLoading(false);
       }
