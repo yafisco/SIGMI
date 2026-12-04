@@ -56,7 +56,8 @@ export default function ProduitsPage() {
 
   const poles = Array.from(new Set((produits || []).map(p => p.pole).filter(Boolean)));
 
-  const formatPrice = (value: number) => {
+  const formatPrice = (value: number | null | undefined) => {
+    if (value === null || value === undefined) return '-';
     return `${value.toLocaleString('fr-FR')} FCFA`;
   };
 
