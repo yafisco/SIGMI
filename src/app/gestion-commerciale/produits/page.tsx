@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { produitsService } from '@/lib/services';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatValeur, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
+import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatValeur, formatMontantPdf, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
 import autoTable from 'jspdf-autotable';
 
 export default function ProduitsPage() {
@@ -105,7 +105,8 @@ export default function ProduitsPage() {
 
   const handleExportPDF = async () => {
     try {
-      const { doc, template } = await createPDFWithTemplate('portrait');
+      // Passer en paysage pour 7 colonnes
+      const { doc, template } = await createPDFWithTemplate('paysage', { orientation: 'landscape' });
 
       const margin = template.marges.gauche;
       let yPos = template.marges.haut;
@@ -119,41 +120,58 @@ export default function ProduitsPage() {
         total: `${filteredProduits.length} produit(s)`,
       }, margin);
 
-      // Tableau
-      const tableData = filteredProduits.map((p, index) => [
-        index + 1,
-        p.reference || '-',
-        p.designation || '-',
-        p.categorie || '-',
-        p.pole || '-',
-        p.prix_unitaire ? `${p.prix_unitaire.toLocaleString('fr-FR')} FCFA` : '-',
-        p.stock_actuel ?? '-',
-      ]);
+      // Regrouper par pôle
+      const produitsParPole = filteredProduits.reduce((acc, produit) => {
+        const pole = produit.pole || 'Sans pôle';
+        if (!acc[pole]) {
+          acc[pole] = [];
+        }
+        acc[pole].push(produit);
+        return acc;
+      }, {} as Record<string, typeof filteredProduits>);
+
+      // Préparer les données du tableau avec lignes de section pour chaque pôle
+      const tableData: any[] = [];
+      let index = 1;
+
+      Object.keys(produitsParPole).sort().forEach((pole) => {
+        // Ligne de section pour le pôle
+        tableData.push([
+          { content: pole.charAt(0).toUpperCase() + pole.slice(1), colSpan: 7, styles: { fontStyle: 'bold', fillColor: [47, 59, 76], textColor: [255, 255, 255] } }
+        ]);
+
+        // Produits de ce pôle
+        produitsParPole[pole].forEach((p: any) => {
+          tableData.push([
+            index++,
+            p.reference || '-',
+            p.designation || '-',
+            p.categorie || '-',
+            p.pole ? p.pole.charAt(0).toUpperCase() + p.pole.slice(1) : '-',
+            p.prix_unitaire ? formatMontantPdf(p.prix_unitaire) : '-',
+            p.stock_actuel ?? '-',
+          ]);
+        });
+      });
 
       const tableConfig = getStandardTableConfig({
         startY: yPos,
         head: [['#', 'Réf.', 'Désignation', 'Catégorie', 'Pôle', 'Prix unitaire HT', 'Stock']],
         body: tableData,
-        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: 20 }, // bottom augmenté pour pagination hors tableau
+        margin: { top: yPos, left: margin, right: template.marges.droite, bottom: 20 },
+        template,
         columnStyles: {
-          0: { cellWidth: 8, halign: 'center' },
-          1: { cellWidth: 12 },
-          2: { cellWidth: 35 },
-          3: { cellWidth: 18 },
-          4: { cellWidth: 18 },
-          5: { cellWidth: 22, halign: 'right' },
-          6: { cellWidth: 12, halign: 'center' },
+          0: { cellWidth: 10, halign: 'center' }, // #
+          1: { cellWidth: 30 }, // Réf.
+          2: { cellWidth: 90 }, // Désignation
+          3: { cellWidth: 40 }, // Catégorie
+          4: { cellWidth: 45 }, // Pôle
+          5: { cellWidth: 32, halign: 'right' }, // Prix unitaire HT
+          6: { cellWidth: 20, halign: 'center' }, // Stock
         },
       });
 
       autoTable(doc, tableConfig as any);
-
-      // Pagination hors du tableau (en bas de page)
-      const totalPages = doc.internal.pages.length - 1;
-      for (let i = 1; i <= totalPages; i++) {
-        doc.setPage(i);
-        addPagination(doc, i, totalPages, template);
-      }
 
       doc.save(`Catalogue_Produits_${new Date().toISOString().split('T')[0]}.pdf`);
 
