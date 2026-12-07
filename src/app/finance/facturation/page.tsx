@@ -148,11 +148,37 @@ export default function FacturationPage() {
     try {
       const facture = await facturesService.getById(id);
       if (facture) {
-        const lignes = (facture as any).lignes_facture || [];
-        const entite = (facture as any).pole || 'GROUP MI';
-        const doc = await generateFacturePDF(facture, lignes, entite);
-        doc.save(`Facture_${facture.numero}.pdf`);
-        
+        // Préparer les données pour le générateur
+        const lignes = (facture.lignes || []).map((ligne: any) => ({
+          designation: ligne.description || '',
+          description: '',
+          quantite: ligne.quantite,
+          prix_unitaire: ligne.prix_unitaire,
+          total_ht: ligne.montant_ht,
+        }));
+
+        const factureData = {
+          numero: facture.numero,
+          client_nom: facture.client_nom || '—',
+          client_adresse: (facture as any).clients?.adresse || '',
+          client_telephone: (facture as any).clients?.telephone || '',
+          client_ninea: (facture as any).clients?.ninea || '',
+          date_emission: facture.date_emission,
+          date_echeance: facture.date_echeance,
+          pole: (facture as any).pole || '',
+          ref_objet: (facture as any).description || '',
+          lignes,
+          total_ht: facture.montant_ht,
+          tva: facture.tva,
+          total_ttc: facture.montant_ttc,
+          conditions_paiement: 'Comptant',
+          notes_client: facture.notes || '',
+          entite: 'Madina Infotech', // Par défaut selon la spécification
+        };
+
+        const doc = await generateFacturePDF(factureData);
+        doc.save(`Facture_${facture.numero}_${facture.client_nom}.pdf`);
+
         await Swal.fire({
           title: 'Succès !',
           text: 'La facture a été téléchargée',
