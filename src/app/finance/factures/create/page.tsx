@@ -60,6 +60,9 @@ function CreateFacturePageContent() {
 
     // Validation inline
     const errors: Record<string, string> = {};
+    if (!formData.numero.trim()) {
+      errors.numero = 'Le numéro de facture est obligatoire';
+    }
     if (!formData.pole.trim()) {
       errors.pole = 'Le pôle est obligatoire';
     }
@@ -133,10 +136,15 @@ function CreateFacturePageContent() {
                     type="text"
                     value={formData.numero}
                     onChange={(e) => setFormData({ ...formData, numero: e.target.value })}
-                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] transition-all hover:border-slate-300 text-slate-900 bg-white"
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all hover:border-slate-300 text-slate-900 bg-white ${
+                      fieldErrors.numero ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-slate-200 focus:ring-[#2563EB] focus:border-[#2563EB]'
+                    }`}
                     placeholder="FAC-2024-001"
                     required
                   />
+                  {fieldErrors.numero && (
+                    <p className="text-red-600 text-sm mt-1">{fieldErrors.numero}</p>
+                  )}
                 </div>
 
                 <div>
