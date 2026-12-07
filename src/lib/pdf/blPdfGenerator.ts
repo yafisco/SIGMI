@@ -26,7 +26,7 @@ interface BLData {
 }
 
 export async function generateBLPDF(bl: BLData): Promise<jsPDF> {
-  const doc = await createPDFWithTemplate('portrait');
+  const { doc } = await createPDFWithTemplate('portrait');
 
   // Filigrane BROUILLON si c'est un brouillon
   if (bl.estBrouillon) {

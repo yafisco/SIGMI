@@ -68,7 +68,7 @@ export default function DevisDetailPage() {
     if (!devis) return;
 
     try {
-      const doc = await createPDFWithTemplate('portrait', {
+      const { doc } = await createPDFWithTemplate('portrait', {
         title: `DEVIS N° ${devis.numero}`,
         date: formatDate(devis.date),
       });

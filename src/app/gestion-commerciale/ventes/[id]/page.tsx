@@ -78,7 +78,7 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      const doc = await createPDFWithTemplate('portrait', {
+      const { doc } = await createPDFWithTemplate('portrait', {
         title: `FACTURE N° ${vente.numero}`,
         date: formatDate(vente.date),
       });

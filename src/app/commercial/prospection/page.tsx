@@ -128,8 +128,7 @@ export default function ProspectionPage() {
 
   const handleDownloadPDF = async () => {
     try {
-      const template = PDF_TEMPLATES.paysage;
-      const doc = await createPDFWithTemplate('paysage', { orientation: 'landscape' });
+      const { doc, template } = await createPDFWithTemplate('paysage', { orientation: 'landscape' });
 
       const margin = template.marges.gauche;
       let yPos = template.marges.haut;

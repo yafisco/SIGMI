@@ -37,6 +37,16 @@ export const PDF_TEMPLATES: Record<string, PDFTemplate> = {
   },
 };
 
+// Palette de couleurs unique pour tous les PDF
+export const PDF_COLORS = {
+  header: [47, 59, 76] as const, // #2F3B4C
+  headerText: [255, 255, 255] as const, // blanc
+  alternateRow: [244, 246, 249] as const, // #F4F6F9
+  border: [184, 194, 207] as const, // #B8C2CF
+  accent: [212, 167, 44] as const, // #D4A72C (or)
+  totalRow: [47, 59, 76] as const, // #2F3B4C
+} as const;
+
 // Cache des images de fond
 const imageCache = new Map<string, string>();
 
@@ -148,6 +158,18 @@ function addFallbackHeaderFooter(doc: jsPDF): void {
 }
 
 /**
+ * Dessiner le fond sur une page donnée
+ */
+async function drawTemplateBackground(doc: jsPDF, template: PDFTemplate): Promise<void> {
+  const base64Image = await loadTemplateImage(template.path);
+  if (base64Image) {
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    doc.addImage(base64Image, 'PNG', 0, 0, pageWidth, pageHeight);
+  }
+}
+
+/**
  * Créer un document PDF avec un template de fond
  */
 export async function createPDFWithTemplate(
@@ -157,7 +179,7 @@ export async function createPDFWithTemplate(
     date?: string;
     orientation?: 'portrait' | 'landscape';
   } = {}
-): Promise<jsPDF> {
+): Promise<{ doc: jsPDF; template: PDFTemplate }> {
   const template = PDF_TEMPLATES[templateKey];
   if (!template) {
     throw new Error(`Template "${templateKey}" non trouvé`);
@@ -179,7 +201,7 @@ export async function createPDFWithTemplate(
     addFallbackHeaderFooter(doc);
   }
 
-  return doc;
+  return { doc, template };
 }
 
 /**
@@ -265,51 +287,88 @@ export function getStandardTableConfig(options: {
   body: any[][];
   margin?: { top: number; left: number; right: number; bottom: number };
   columnStyles?: Record<number, any>;
+  template?: PDFTemplate;
 }) {
+  const margin = options.margin || { top: 15, left: 15, right: 15, bottom: 30 };
+
   return {
     startY: options.startY,
     head: options.head,
     body: options.body,
     theme: 'grid',
     headStyles: {
-      fillColor: [60, 60, 60],
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 10,
-      cellPadding: 6,
-      halign: 'center',
-      valign: 'middle',
+      fillColor: PDF_COLORS.header,
+      textColor: PDF_COLORS.headerText,
+      fontStyle: 'bold' as const,
+      fontSize: 9,
+      cellPadding: 3,
+      halign: 'center' as const,
+      valign: 'middle' as const,
     },
     styles: {
       fontSize: 9,
-      cellPadding: 5,
-      halign: 'left',
-      valign: 'middle',
-      lineColor: [200, 200, 200],
-      lineWidth: 0.1,
-      overflow: 'linebreak',
+      cellPadding: 3,
+      halign: 'left' as const,
+      valign: 'middle' as const,
+      lineColor: PDF_COLORS.border,
+      lineWidth: 0.5,
+      overflow: 'linebreak' as const,
     },
     alternateRowStyles: {
-      fillColor: [245, 245, 245],
+      fillColor: PDF_COLORS.alternateRow,
     },
-    margin: options.margin || { top: 15, left: 15, right: 15, bottom: 30 },
+    margin: margin,
     columnStyles: options.columnStyles || {},
+    // Dessiner le fond sur chaque page AVANT le contenu
+    willDrawPage: async (data: any) => {
+      if (options.template) {
+        await drawTemplateBackground(data.doc, options.template);
+      }
+    },
+    // Pagination après le tableau
+    didDrawPage: (data: any) => {
+      if (options.template) {
+        const totalPages = data.doc.internal.getNumberOfPages();
+        const currentPage = data.doc.internal.getCurrentPageInfo().pageNumber;
+        addPagination(data.doc, currentPage, totalPages, options.template);
+      }
+    },
   };
 }
 
 /**
- * Fonction utilitaire pour formater les montants
+ * Fonction utilitaire pour formater les montants pour PDF
+ * Nettoie les espaces insécables (U+00A0 et U+202F) que jsPDF ne gère pas
  */
-export function formatMontant(montant: number): string {
-  return montant.toLocaleString('fr-FR') + ' FCFA';
+export function formatMontantPdf(n: number): string {
+  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+    .format(Math.round(n ?? 0))
+    .replace(/[\u00A0\u202F]/g, ' ') + ' FCFA';
 }
 
 /**
- * Fonction utilitaire pour formater les dates
+ * Fonction utilitaire pour formater les montants (ancienne fonction, à remplacer par formatMontantPdf)
+ * @deprecated Utiliser formatMontantPdf à la place
+ */
+export function formatMontant(montant: number): string {
+  return formatMontantPdf(montant);
+}
+
+/**
+ * Fonction utilitaire pour formater les dates pour PDF
+ * Nettoie les espaces insécables
+ */
+export function formatDatePdf(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleDateString('fr-FR').replace(/[\u00A0\u202F]/g, ' ');
+}
+
+/**
+ * Fonction utilitaire pour formater les dates (ancienne fonction)
+ * @deprecated Utiliser formatDatePdf à la place
  */
 export function formatDate(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('fr-FR');
+  return formatDatePdf(date);
 }
 
 /**

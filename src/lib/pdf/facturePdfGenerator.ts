@@ -6,9 +6,9 @@ export async function generateFacturePDF(facture: any, lignes: any[], entite: st
   // Sélectionner le template selon l'entité
   const templateKey = entite === 'Madina Infotech' ? 'madina' : 'facture_groupmi';
   const template = PDF_TEMPLATES[templateKey];
-  
-  const doc = await createPDFWithTemplate(templateKey);
-  
+
+  const { doc } = await createPDFWithTemplate(templateKey);
+
   const margin = template.marges.gauche;
   let yPos = template.marges.haut;
   

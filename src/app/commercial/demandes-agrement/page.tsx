@@ -111,8 +111,7 @@ export default function DemandesAgrementPage() {
 
   const handleDownloadPDF = async (demande: DemandeAgrement) => {
     try {
-      const template = PDF_TEMPLATES.portrait;
-      const doc = await createPDFWithTemplate('portrait');
+      const { doc, template } = await createPDFWithTemplate('portrait');
 
       const margin = template.marges.gauche;
       let yPos = template.marges.haut;
