@@ -3,12 +3,22 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Save, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Save, Plus, Trash2, Upload, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
+import { useWorkspace } from '@/hooks/useWorkspace';
+
+const POLES = [
+  'ingénierie informatique',
+  'génie civil et btp',
+  'agrobusiness',
+  'trading international',
+  'transition énergétique',
+  'centre d\'incubation et d\'impulsion des entreprises',
+];
 
 interface LigneBL {
   id: string;
@@ -41,14 +51,16 @@ interface Devis {
 
 export default function CreateBLPage() {
   const router = useRouter();
+  const { pole: userPole } = useWorkspace();
   const [clients, setClients] = useState<Client[]>([]);
   const [factures, setFactures] = useState<Facture[]>([]);
   const [devis, setDevis] = useState<Devis[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState({
-    entite_emettrice_id: '',
+    entite_emettrice_id: userPole || '',
     client_id: '',
     date_livraison: new Date().toISOString().split('T')[0],
     adresse_livraison: '',
@@ -171,6 +183,19 @@ export default function CreateBLPage() {
   };
 
   const handleSave = async (valider: boolean = false) => {
+    setFieldErrors({});
+    if (!formData.entite_emettrice_id.trim()) {
+      setFieldErrors({ entite_emettrice_id: 'Le pôle est obligatoire' });
+      await Swal.fire({
+        title: 'Erreur',
+        text: 'Veuillez sélectionner un pôle',
+        icon: 'error',
+        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+      return;
+    }
+
     if (!formData.client_id) {
       await Swal.fire({
         title: 'Erreur',
@@ -317,6 +342,30 @@ export default function CreateBLPage() {
           <div className="p-6 space-y-6">
             {/* Informations générales */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-[#1D4ED8]" />
+                  Pôle *
+                </label>
+                <select
+                  value={formData.entite_emettrice_id}
+                  onChange={(e) => setFormData({ ...formData, entite_emettrice_id: e.target.value })}
+                  className={`w-full px-4 py-3 rounded-xl border focus:ring-2 focus:ring-[#1D4ED8]/20 ${
+                    fieldErrors.entite_emettrice_id ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-[#1D4ED8]'
+                  }`}
+                >
+                  <option value="">Sélectionner un pôle</option>
+                  {POLES.map((pole) => (
+                    <option key={pole} value={pole}>
+                      {pole.charAt(0).toUpperCase() + pole.slice(1)}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.entite_emettrice_id && (
+                  <p className="text-red-600 text-sm mt-1">{fieldErrors.entite_emettrice_id}</p>
+                )}
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2">Client *</label>
                 <select

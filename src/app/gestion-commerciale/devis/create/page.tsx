@@ -3,13 +3,23 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, FileText, Plus, Minus, Save, Trash2, Download } from 'lucide-react';
+import { ArrowLeft, FileText, Plus, Minus, Save, Trash2, Download, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/utils/errorHandler';
 import { generateDevisPDF } from '@/lib/utils/devisTemplate';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
+import { useWorkspace } from '@/hooks/useWorkspace';
+
+const POLES = [
+  'ingénierie informatique',
+  'génie civil et btp',
+  'agrobusiness',
+  'trading international',
+  'transition énergétique',
+  'centre d\'incubation et d\'impulsion des entreprises',
+];
 
 interface LigneDevis {
   produit_id?: string;
@@ -23,11 +33,13 @@ interface LigneDevis {
 
 function CreateDevisPageContent() {
   const router = useRouter();
+  const { pole: userPole } = useWorkspace();
   const searchParams = useSearchParams();
   const from = searchParams.get('from') || '';
   const [formData, setFormData] = useState({
     numero: '',
     client_id: '',
+    pole: userPole || '',
     date: new Date().toISOString().split('T')[0],
     date_validite: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     objet: '',
@@ -42,6 +54,7 @@ function CreateDevisPageContent() {
   const [lignes, setLignes] = useState<LigneDevis[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [clients, setClients] = useState<{ id: string; nom: string; adresse?: string; telephone?: string; email?: string }[]>([]);
   const [selectedClient, setSelectedClient] = useState<{ id: string; nom: string; adresse?: string; telephone?: string; email?: string } | null>(null);
   const [produits, setProduits] = useState<{ id: string; designation: string; prix_unitaire: number }[]>([]);
@@ -158,9 +171,20 @@ function CreateDevisPageContent() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setFieldErrors({});
 
+    // Validation inline
+    const errors: Record<string, string> = {};
+    if (!formData.pole.trim()) {
+      errors.pole = 'Le pôle est obligatoire';
+    }
     if (!formData.client_id || lignes.length === 0) {
       setError('Veuillez sélectionner un client et ajouter au moins une ligne');
+      setLoading(false);
+      return;
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
       setLoading(false);
       return;
     }
@@ -177,6 +201,7 @@ function CreateDevisPageContent() {
       const { data: devis, error: devisError } = await supabase.from('devis').insert({
         numero: formData.numero,
         client_id: formData.client_id,
+        pole: formData.pole,
         date: formData.date,
         date_validite: formData.date_validite || null,
         objet: formData.objet,
@@ -316,6 +341,31 @@ function CreateDevisPageContent() {
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#0891B2]" />
+                    Pôle *
+                  </label>
+                  <select
+                    value={formData.pole}
+                    onChange={(e) => setFormData({ ...formData, pole: e.target.value })}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all hover:border-slate-300 text-slate-900 bg-white ${
+                      fieldErrors.pole ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-slate-200 focus:ring-[#0891B2] focus:border-[#0891B2]'
+                    }`}
+                    required
+                  >
+                    <option value="">Sélectionnez un pôle</option>
+                    {POLES.map((pole) => (
+                      <option key={pole} value={pole}>
+                        {pole.charAt(0).toUpperCase() + pole.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.pole && (
+                    <p className="text-red-600 text-sm mt-1">{fieldErrors.pole}</p>
+                  )}
                 </div>
 
                 {/* Récap client */}

@@ -3,20 +3,30 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, FileText, DollarSign, Calendar, User, Save } from 'lucide-react';
+import { ArrowLeft, FileText, DollarSign, Calendar, User, Save, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { errorMessage } from '@/lib/utils/errorHandler';
 
+const POLES = [
+  'ingénierie informatique',
+  'génie civil et btp',
+  'agrobusiness',
+  'trading international',
+  'transition énergétique',
+  'centre d\'incubation et d\'impulsion des entreprises',
+];
+
 function CreateFacturePageContent() {
   const router = useRouter();
-  const { workspace } = useWorkspace();
+  const { workspace, pole: userPole } = useWorkspace();
   const searchParams = useSearchParams();
   const from = searchParams.get('from') || '';
   const [formData, setFormData] = useState({
     numero: '',
     client_id: '',
+    pole: userPole || '',
     montant: '',
     date_emission: new Date().toISOString().split('T')[0],
     date_echeance: '',
@@ -25,6 +35,7 @@ function CreateFacturePageContent() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [clients, setClients] = useState<{ id: string; nom: string }[]>([]);
 
   const getBackLink = () => {
@@ -45,11 +56,24 @@ function CreateFacturePageContent() {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setFieldErrors({});
+
+    // Validation inline
+    const errors: Record<string, string> = {};
+    if (!formData.pole.trim()) {
+      errors.pole = 'Le pôle est obligatoire';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setLoading(false);
+      return;
+    }
 
     try {
       const { error } = await supabase.from('factures').insert({
         numero: formData.numero,
         client_id: formData.client_id || null,
+        pole: formData.pole,
         montant: parseFloat(formData.montant),
         date_emission: formData.date_emission,
         date_echeance: formData.date_echeance || null,
@@ -133,6 +157,31 @@ function CreateFacturePageContent() {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#1D4ED8]" />
+                    Pôle *
+                  </label>
+                  <select
+                    value={formData.pole}
+                    onChange={(e) => setFormData({ ...formData, pole: e.target.value })}
+                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all hover:border-slate-300 text-slate-900 bg-white ${
+                      fieldErrors.pole ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-slate-200 focus:ring-[#2563EB] focus:border-[#2563EB]'
+                    }`}
+                    required
+                  >
+                    <option value="">Sélectionnez un pôle</option>
+                    {POLES.map((pole) => (
+                      <option key={pole} value={pole}>
+                        {pole.charAt(0).toUpperCase() + pole.slice(1)}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.pole && (
+                    <p className="text-red-600 text-sm mt-1">{fieldErrors.pole}</p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
