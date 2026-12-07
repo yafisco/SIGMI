@@ -167,7 +167,7 @@ function CreateFacturePageContent() {
                   </select>
                 </div>
 
-                <div>
+                <div className="w-full">
                   <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-[#1D4ED8]" />
                     Pôle *
@@ -175,9 +175,7 @@ function CreateFacturePageContent() {
                   <select
                     value={formData.pole}
                     onChange={(e) => setFormData({ ...formData, pole: e.target.value })}
-                    className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 transition-all hover:border-slate-300 text-slate-900 bg-white ${
-                      fieldErrors.pole ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-slate-200 focus:ring-[#2563EB] focus:border-[#2563EB]'
-                    }`}
+                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] transition-all hover:border-slate-300 text-slate-900 bg-white"
                     required
                   >
                     <option value="">Sélectionnez un pôle</option>
