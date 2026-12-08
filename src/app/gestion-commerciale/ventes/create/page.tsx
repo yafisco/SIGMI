@@ -194,14 +194,28 @@ export default function CreateVentePage() {
 
       if (venteError) throw venteError;
 
-      // Insérer les lignes
+      // Insérer les lignes - copier les données du produit au moment de la facturation
       for (const ligne of lignes) {
+        let designation = ligne.designation_prestation || null;
+        let reference = null;
+        let prixUnitaire = ligne.prix_unitaire;
+
+        // Pour les produits, copier la désignation, référence et prix du produit au moment de la facturation
+        if (ligne.type === 'produit' && ligne.produit_id) {
+          const produit = produits.find(p => p.id === ligne.produit_id);
+          if (produit) {
+            designation = produit.designation;
+            // reference = produit.reference; // Ajouter si la table produits a une colonne reference
+            prixUnitaire = produit.prix_fcfa || ligne.prix_unitaire;
+          }
+        }
+
         const { error: lignesError } = await supabase.from('lignes_vente').insert({
           vente_id: vente.id,
           produit_id: ligne.produit_id || null,
-          designation: ligne.designation_prestation || null,
+          designation,
           quantite: ligne.quantite,
-          prix_unitaire: ligne.prix_unitaire,
+          prix_unitaire: prixUnitaire,
           type_ligne: ligne.type,
         });
         if (lignesError) throw lignesError;

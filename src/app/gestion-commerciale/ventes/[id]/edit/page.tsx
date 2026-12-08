@@ -50,7 +50,7 @@ export default function EditVentePage() {
         setLignes(lignesData.data.map(l => ({
           id: l.id,
           produit_id: l.produit_id,
-          designation: l.produit_nom || '',
+          designation: l.produits?.designation || '',
           quantite: l.quantite,
           prix_unitaire: l.prix_unitaire,
         })));

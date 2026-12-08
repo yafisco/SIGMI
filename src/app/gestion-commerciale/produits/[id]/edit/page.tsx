@@ -25,7 +25,8 @@ function EditProduitPageContent() {
     actif: true,
     image_url: '',
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [fournisseurs, setFournisseurs] = useState<{ id: string; raison_sociale: string }[]>([]);
@@ -33,29 +34,48 @@ function EditProduitPageContent() {
 
   useEffect(() => {
     async function fetchProduit() {
-      const { data } = await supabase.from('produits').select('*').eq('id', id).single();
-      if (data) {
-        setFormData({
-          reference: data.reference,
-          designation: data.designation,
-          description: data.description || '',
-          prix_unitaire: data.prix_unitaire.toString(),
-          unite_mesure: data.unite_mesure,
-          fournisseur_id: data.fournisseur_id || '',
-          pole: data.pole || '',
-          stock_minimum: data.stock_minimum.toString(),
-          actif: data.actif,
-          image_url: data.image_url || '',
-        });
-        setImagePreview(data.image_url || null);
+      try {
+        const { data, error } = await supabase.from('produits').select('*').eq('id', id).single();
+        if (error) {
+          if (error.code === 'PGRST116') {
+            setNotFound(true);
+          } else {
+            throw error;
+          }
+          return;
+        }
+        if (data) {
+          setFormData({
+            reference: data.reference,
+            designation: data.designation,
+            description: data.description || '',
+            prix_unitaire: data.prix_unitaire.toString(),
+            unite_mesure: data.unite_mesure,
+            fournisseur_id: data.fournisseur_id || '',
+            pole: data.pole || '',
+            stock_minimum: data.stock_minimum.toString(),
+            actif: data.actif,
+            image_url: data.image_url || '',
+          });
+          setImagePreview(data.image_url || null);
+        }
+      } catch (err) {
+        setError(errorMessage(err, 'Erreur lors du chargement du produit'));
+      } finally {
+        setLoading(false);
       }
     }
-    fetchProduit();
 
     async function fetchFournisseurs() {
-      const { data } = await supabase.from('fournisseurs').select('id, raison_sociale').eq('actif', true);
-      setFournisseurs(data || []);
+      try {
+        const { data } = await supabase.from('fournisseurs').select('id, raison_sociale').eq('actif', true);
+        setFournisseurs(data || []);
+      } catch (err) {
+        console.error('Erreur chargement fournisseurs:', err);
+      }
     }
+
+    fetchProduit();
     fetchFournisseurs();
   }, [id]);
 
@@ -107,6 +127,29 @@ function EditProduitPageContent() {
       setLoading(false);
     }
   };
+
+  if (notFound) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-amber-50 flex items-center justify-center">
+        <div className="text-center">
+          <Package className="w-16 h-16 text-slate-400 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-slate-900 mb-2">Produit non trouvé</h2>
+          <p className="text-slate-600 mb-4">Le produit demandé n'existe pas ou a été supprimé.</p>
+          <Link href="/gestion-commerciale/produits">
+            <Button>Retour aux produits</Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-amber-50 flex items-center justify-center">
+        <div className="text-slate-600">Chargement...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-amber-50">
