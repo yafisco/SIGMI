@@ -304,7 +304,7 @@ export default function EditProspectPage() {
                       Nombre d'employés (optionnel)
                     </label>
                     <input
-                      {...register('nombre_employes', { valueAsNumber: true })}
+                      {...register('nombre_employes', { setValueAs: (v) => (v === '' || v === null ? undefined : Number(v)) })}
                       type="number"
                       className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20 transition-all duration-300"
                     />

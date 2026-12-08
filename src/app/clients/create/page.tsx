@@ -91,7 +91,7 @@ function CreateClientPageContent() {
       statut: isProspect ? 'prospect' : 'client',
       assigned_to: '',
       logo_url: '',
-      pole: '',
+      poles: [],
     },
   });
 
@@ -133,7 +133,7 @@ function CreateClientPageContent() {
         statut: data.statut,
         assigned_to: data.assigned_to || undefined,
         logo_url: logoUrl || undefined,
-        poles: data.pole ? [data.pole as Pole] : [],
+        poles: (data.poles || []) as Pole[],
       });
 
       await Swal.fire({
@@ -377,17 +377,23 @@ function CreateClientPageContent() {
                       <TrendingUp className="w-4 h-4 text-[#D4AF37]" />
                       Pôle rattaché
                     </label>
-                    <select
-                      {...register('pole')}
-                      className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20 transition-all duration-300"
-                    >
-                      <option value="">Aucun pôle / Transversal</option>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {POLE_OPTIONS.filter((p) => p.value !== 'transversal').map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
+                        <label
+                          key={option.value}
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 hover:border-[#D4AF37]/50 cursor-pointer transition-colors"
+                        >
+                          <input
+                            type="checkbox"
+                            value={option.value}
+                            {...register('poles')}
+                            className="w-4 h-4 accent-[#D4AF37]"
+                          />
+                          <span className="text-sm text-slate-700">{option.label}</span>
+                        </label>
                       ))}
-                    </select>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1">Aucun pôle coché = client transversal</p>
                   </div>
 
                   <div>

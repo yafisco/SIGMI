@@ -15,15 +15,12 @@ export const clientSchema = z.object({
   adresse: z.string().optional(),
   ville: z.string().optional(),
   pays: z.string().min(1, 'Le pays est requis'),
-  nombre_employes: z.preprocess(
-    (v) => (v === '' || v === null || (typeof v === 'number' && Number.isNaN(v)) ? undefined : v),
-    z.number().int().nonnegative().optional()
-  ),
+  nombre_employes: z.number().int().nonnegative().optional(),
   statut: z.enum(['prospect', 'client', 'inactif', 'bloqué'] as const),
   assigned_to: z.string().uuid().optional().or(z.literal('')),
   logo_url: z.string().optional(),
   reference_client: z.string().optional(),
-  pole: z.string().optional(),
+  poles: z.array(z.string()).optional(),
 });
 
 export type ClientFormData = z.infer<typeof clientSchema>;
