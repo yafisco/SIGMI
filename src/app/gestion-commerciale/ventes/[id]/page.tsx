@@ -124,7 +124,7 @@ export default function VenteDetailPage() {
       // Réinitialiser Y pour titre et infos facture
       yPos = 55;
 
-      // Titre centré
+      // Titre centré - toujours FACTURE (pas de PROFORMA)
       doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(47, 59, 76);

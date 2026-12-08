@@ -34,7 +34,7 @@ export default function CreateVentePage() {
   const [entites, setEntites] = useState<EntiteEmettrice[]>([]);
   const [selectedClient, setSelectedClient] = useState('');
   const [selectedEntite, setSelectedEntite] = useState('');
-  const [selectedTypeDocument, setSelectedTypeDocument] = useState<'facture' | 'proforma'>('facture');
+  const [selectedTypeDocument] = useState<'facture'>('facture'); // Toujours facture
   const [selectedPole, setSelectedPole] = useState<Pole | 'all' | null>(user?.pole || 'all');
   const [lignes, setLignes] = useState<LigneFacture[]>([]);
   const [loading, setLoading] = useState(false);
@@ -59,10 +59,10 @@ export default function CreateVentePage() {
       // Filtrer les produits inactifs côté client pour afficher tous les produits
       setProduits(produitsData.data || []);
       setEntites(entitesData);
-      
-      // Sélectionner l'entité par défaut
-      const defaultEntite = entitesData.find(e => e.est_defaut);
-      if (defaultEntite) setSelectedEntite(defaultEntite.id);
+
+      // Toujours GROUP MI (id de l'entité avec nom GROUP MI)
+      const groupMiEntite = entitesData.find(e => e.nom === 'GROUP MI');
+      if (groupMiEntite) setSelectedEntite(groupMiEntite.id);
     }
     fetchData();
   }, []);
@@ -267,34 +267,30 @@ export default function CreateVentePage() {
           <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-lg">
             <div className="space-y-6">
               {/* Entité émettrice */}
+              {/* Entité émettrice - GROUP MI fixe */}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Entité émettrice *
+                  Entité émettrice
                 </label>
-                <select
-                  value={selectedEntite}
-                  onChange={(e) => setSelectedEntite(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                >
-                  {entites.map((e) => (
-                    <option key={e.id} value={e.id}>{e.nom}</option>
-                  ))}
-                </select>
+                <input
+                  type="text"
+                  value="GROUP MI"
+                  disabled
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl bg-slate-50 text-slate-600"
+                />
               </div>
 
-              {/* Type de document */}
+              {/* Type de document - FACTURE fixe */}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Type de document *
+                  Type de document
                 </label>
-                <select
-                  value={selectedTypeDocument}
-                  onChange={(e) => setSelectedTypeDocument(e.target.value as 'facture' | 'proforma')}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                >
-                  <option value="facture">Facture</option>
-                  <option value="proforma">Facture proforma</option>
-                </select>
+                <input
+                  type="text"
+                  value="FACTURE"
+                  disabled
+                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl bg-slate-50 text-slate-600"
+                />
               </div>
 
               {/* Client */}

@@ -125,13 +125,11 @@ export async function generateInvoicePdf(
   // Réinitialiser Y pour le titre et les infos facture
   yPos = 55;
 
-  // Titre centré
-  const titre = data.type_document === 'facture' ? 'FACTURE' :
-                data.type_document === 'proforma' ? 'FACTURE PROFORMA' : 'AVOIR';
+  // Titre centré - toujours FACTURE (pas de PROFORMA/AVOIR)
   doc.setFontSize(18);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(47, 59, 76);
-  doc.text(`${titre} N° ${data.numero}`, pageWidth / 2, yPos, { align: 'center' });
+  doc.text(`FACTURE N° ${data.numero}`, pageWidth / 2, yPos, { align: 'center' });
   yPos += 12;
 
   // Ref, Date, Échéance (gauche)
