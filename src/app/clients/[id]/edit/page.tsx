@@ -118,6 +118,13 @@ export default function EditClientPage() {
       router.push(`/clients/${id}`);
     } catch (err) {
       console.error('Erreur lors de la modification du client:', err);
+      await Swal.fire({
+        title: 'Erreur',
+        text: `Erreur lors de la modification du client : ${err instanceof Error ? err.message : String(err)}`,
+        icon: 'error',
+        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
     }
   };
 
