@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/utils/errorHandler';
 import { createClient as supabaseClient } from '@/lib/supabase/client';
 
 async function uploadClientLogo(file: File): Promise<string> {
@@ -148,7 +149,7 @@ function CreateClientPageContent() {
       console.error('Erreur lors de la création du client:', err);
       await Swal.fire({
         title: 'Erreur',
-        text: `Erreur lors de la création du client : ${err instanceof Error ? err.message : String(err)}`,
+        text: `Erreur lors de la création du client : ${getErrorMessage(err)}`,
         icon: 'error',
         confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,

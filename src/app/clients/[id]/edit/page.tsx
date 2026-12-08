@@ -9,6 +9,7 @@ import { useSingleData } from '@/hooks/useData';
 import { clientsService } from '@/lib/services';
 import { Client } from '@/types';
 import { CLIENT_STATUT_OPTIONS, POLE_OPTIONS, SWEETALERT_CONFIG } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/utils/errorHandler';
 import type { Pole } from '@/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -120,7 +121,7 @@ export default function EditClientPage() {
       console.error('Erreur lors de la modification du client:', err);
       await Swal.fire({
         title: 'Erreur',
-        text: `Erreur lors de la modification du client : ${err instanceof Error ? err.message : String(err)}`,
+        text: `Erreur lors de la modification du client : ${getErrorMessage(err)}`,
         icon: 'error',
         confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
