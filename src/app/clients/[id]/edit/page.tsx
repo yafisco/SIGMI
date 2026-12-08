@@ -1,18 +1,31 @@
 'use client';
 
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Building2, MapPin, Mail, Phone, Save, Globe, TrendingUp, Users, User, Briefcase } from 'lucide-react';
+import { ArrowLeft, Building2, MapPin, Mail, Phone, Save, Globe, TrendingUp, Users, User, Briefcase, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { useSingleData } from '@/hooks/useData';
 import { clientsService } from '@/lib/services';
 import { Client } from '@/types';
-import { CLIENT_STATUT_OPTIONS } from '@/lib/constants';
+import { CLIENT_STATUT_OPTIONS, POLE_OPTIONS, SWEETALERT_CONFIG } from '@/lib/constants';
+import type { Pole } from '@/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { clientSchema, ClientFormData } from '@/lib/schemas/clientSchema';
 import { PageHeader } from '@/components/PageHeader';
 import { motion } from 'framer-motion';
+import Swal from 'sweetalert2';
+import { createClient as supabaseClient } from '@/lib/supabase/client';
+
+async function uploadClientLogo(file: File): Promise<string> {
+  const supabase = supabaseClient();
+  const fileName = `${Date.now()}-${file.name}`;
+  const { error } = await supabase.storage.from('client-logos').upload(fileName, file);
+  if (error) throw error;
+  const { data: { publicUrl } } = supabase.storage.from('client-logos').getPublicUrl(fileName);
+  return publicUrl;
+}
 
 export default function EditClientPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +34,9 @@ export default function EditClientPage() {
     fetchFn: clientsService.getById,
     id: id,
   });
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const {
     register,
@@ -46,11 +62,40 @@ export default function EditClientPage() {
       assigned_to: client.assigned_to || '',
       logo_url: client.logo_url || '',
       reference_client: client.reference_client || '',
+      pole: client.poles?.[0] || '',
     } : undefined,
   });
 
-  const onSubmit = async (data: any) => {
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => setLogoPreview(reader.result as string);
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const onSubmit = async (data: ClientFormData) => {
     try {
+      let logoUrl = data.logo_url;
+      if (logoFile) {
+        setUploading(true);
+        try {
+          logoUrl = await uploadClientLogo(logoFile);
+        } catch {
+          await Swal.fire({
+            title: 'Erreur',
+            text: 'Erreur lors de l\'upload du logo. Le client sera modifié sans changer le logo.',
+            icon: 'warning',
+            confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+            customClass: SWEETALERT_CONFIG.customClass,
+          });
+        } finally {
+          setUploading(false);
+        }
+      }
+
       await clientsService.update({
         id,
         nom: data.structure || data.nom,
@@ -67,6 +112,8 @@ export default function EditClientPage() {
         nombre_employes: data.nombre_employes,
         statut: data.statut,
         assigned_to: data.assigned_to || undefined,
+        logo_url: logoUrl || undefined,
+        poles: data.pole ? [data.pole as Pole] : [],
       });
       router.push(`/clients/${id}`);
     } catch (err) {
@@ -189,6 +236,59 @@ export default function EditClientPage() {
                     </div>
                   </div>
 
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                      <Upload className="w-4 h-4 text-[#1D4ED8]" />
+                      Logo de l&apos;entreprise
+                    </label>
+                    <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-[#1D4ED8] transition-colors">
+                      {(logoPreview || (!logoFile && client.logo_url)) ? (
+                        <div className="relative inline-block">
+                          <img
+                            src={logoPreview || client.logo_url}
+                            alt="Logo client"
+                            className="w-32 h-32 object-contain mx-auto rounded-lg"
+                          />
+                        </div>
+                      ) : (
+                        <div>
+                          <Upload className="w-12 h-12 text-slate-400 mx-auto mb-2" />
+                          <p className="text-slate-600 text-sm mb-2">Cliquez pour sélectionner un logo</p>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleLogoChange}
+                            className="hidden"
+                            id="logo-upload-edit"
+                          />
+                          <label
+                            htmlFor="logo-upload-edit"
+                            className="inline-block px-4 py-2 bg-[#1D4ED8] text-white rounded-lg cursor-pointer hover:bg-[#2563EB] transition-colors"
+                          >
+                            Choisir un fichier
+                          </label>
+                        </div>
+                      )}
+                      {(logoPreview || (!logoFile && client.logo_url)) && (
+                        <>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleLogoChange}
+                            className="hidden"
+                            id="logo-upload-edit-replace"
+                          />
+                          <label
+                            htmlFor="logo-upload-edit-replace"
+                            className="inline-block mt-3 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg cursor-pointer hover:border-[#1D4ED8] transition-colors text-sm"
+                          >
+                            Remplacer le logo
+                          </label>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
@@ -281,6 +381,24 @@ export default function EditClientPage() {
                 </div>
                 
                 <div className="space-y-5 relative">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-[#D4AF37]" />
+                      Pôle rattaché
+                    </label>
+                    <select
+                      {...register('pole')}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20 transition-all duration-300"
+                    >
+                      <option value="">Aucun pôle / Transversal</option>
+                      {POLE_OPTIONS.filter((p) => p.value !== 'transversal').map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-2">Secteur d&apos;activité</label>
                     <input

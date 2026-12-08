@@ -2,7 +2,6 @@
 // Utilisés avec React Hook Form pour la validation des formulaires
 
 import { z } from 'zod';
-import { ClientStatut } from '@/types';
 
 export const clientSchema = z.object({
   nom: z.string().optional(),
@@ -21,6 +20,7 @@ export const clientSchema = z.object({
   assigned_to: z.string().uuid().optional().or(z.literal('')),
   logo_url: z.string().optional(),
   reference_client: z.string().optional(),
+  pole: z.string().optional(),
 });
 
 export type ClientFormData = z.infer<typeof clientSchema>;

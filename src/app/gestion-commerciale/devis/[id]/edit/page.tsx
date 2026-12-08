@@ -7,6 +7,8 @@ import { ArrowLeft, FileText, Plus, Minus, Save, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/utils/errorHandler';
+import { entiteService } from '@/lib/services/entiteService';
+import type { EntiteEmettrice } from '@/types';
 
 interface LigneDevis {
   id?: string;
@@ -22,6 +24,7 @@ export default function EditDevisPage() {
   const [formData, setFormData] = useState({
     numero: '',
     client_id: '',
+    entite_emettrice_id: '',
     date: '',
     date_validite: '',
     notes: '',
@@ -32,21 +35,24 @@ export default function EditDevisPage() {
   const [error, setError] = useState('');
   const [clients, setClients] = useState<{ id: string; nom: string }[]>([]);
   const [produits, setProduits] = useState<{ id: string; designation: string; prix_unitaire: number }[]>([]);
+  const [entites, setEntites] = useState<EntiteEmettrice[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
 
   useEffect(() => {
     async function fetchData() {
-      const [devisData, lignesData, clientsData, produitsData] = await Promise.all([
+      const [devisData, lignesData, clientsData, produitsData, entitesData] = await Promise.all([
         supabase.from('devis').select('*').eq('id', params.id).single(),
         supabase.from('lignes_devis').select('*').eq('devis_id', params.id),
         supabase.from('clients').select('id, nom').eq('statut', 'client').order('nom'),
         supabase.from('produits').select('id, designation, prix_unitaire').eq('actif', true).order('designation'),
+        entiteService.getAll(),
       ]);
 
       if (devisData.data) {
         setFormData({
           numero: devisData.data.numero,
           client_id: devisData.data.client_id,
+          entite_emettrice_id: devisData.data.entite_emettrice_id || '',
           date: devisData.data.date.split('T')[0],
           date_validite: devisData.data.date_validite ? devisData.data.date_validite.split('T')[0] : '',
           notes: devisData.data.notes || '',
@@ -57,6 +63,7 @@ export default function EditDevisPage() {
       setLignes(lignesData.data || []);
       setClients(clientsData.data || []);
       setProduits(produitsData.data || []);
+      setEntites(entitesData);
       setInitialLoading(false);
     }
     fetchData();
@@ -70,7 +77,7 @@ export default function EditDevisPage() {
     setLignes(lignes.filter((_, i) => i !== index));
   };
 
-  const updateLigne = (index: number, field: keyof LigneDevis, value: any) => {
+  const updateLigne = (index: number, field: keyof LigneDevis, value: LigneDevis[keyof LigneDevis]) => {
     const newLignes = [...lignes];
     newLignes[index] = { ...newLignes[index], [field]: value };
     setLignes(newLignes);
@@ -95,6 +102,7 @@ export default function EditDevisPage() {
         .update({
           numero: formData.numero,
           client_id: formData.client_id,
+          entite_emettrice_id: formData.entite_emettrice_id || null,
           date: formData.date,
           date_validite: formData.date_validite || null,
           total_ht: totalHT,
@@ -218,18 +226,33 @@ export default function EditDevisPage() {
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">Statut</label>
-                  <select
-                    value={formData.statut}
-                    onChange={(e) => setFormData({ ...formData, statut: e.target.value })}
-                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                  >
-                    <option value="brouillon">Brouillon</option>
-                    <option value="envoyé">Envoyé</option>
-                    <option value="accepté">Accepté</option>
-                    <option value="refusé">Refusé</option>
-                  </select>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Entité émettrice</label>
+                    <select
+                      value={formData.entite_emettrice_id}
+                      onChange={(e) => setFormData({ ...formData, entite_emettrice_id: e.target.value })}
+                      className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                    >
+                      <option value="">Sélectionnez une entité</option>
+                      {entites.map((e) => (
+                        <option key={e.id} value={e.id}>{e.nom}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Statut</label>
+                    <select
+                      value={formData.statut}
+                      onChange={(e) => setFormData({ ...formData, statut: e.target.value })}
+                      className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
+                    >
+                      <option value="brouillon">Brouillon</option>
+                      <option value="envoyé">Envoyé</option>
+                      <option value="accepté">Accepté</option>
+                      <option value="refusé">Refusé</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>

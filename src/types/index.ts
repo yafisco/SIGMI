@@ -253,6 +253,7 @@ export interface Client {
   assigned_to?: string;
   assigned_to_nom?: string;
   logo_url?: string;
+  poles?: Pole[];
   created_at: string;
   updated_at: string;
 }
@@ -274,6 +275,7 @@ export interface CreateClientInput {
   statut: ClientStatut;
   assigned_to?: string;
   logo_url?: string;
+  poles?: Pole[];
 }
 
 export interface UpdateClientInput extends Partial<CreateClientInput> {
@@ -576,6 +578,17 @@ export interface Devis {
   numero: string;
   client_id?: string;
   client_nom?: string;
+  clients?: {
+    nom?: string;
+    adresse?: string;
+    telephone?: string;
+    email?: string;
+  } | null;
+  entite_emettrice_id?: string;
+  pole?: string;
+  objet?: string;
+  conditions_paiement?: string;
+  notes_client?: string;
   date: string;
   date_validite?: string;
   statut: DevisStatut;
@@ -609,8 +622,11 @@ export interface LigneDevis {
   devis_id: string;
   produit_id?: string;
   designation: string;
+  description?: string;
+  unite?: string;
   quantite: number;
   prix_unitaire: number;
+  remise?: number;
   sous_total: number;
   created_at: string;
 }

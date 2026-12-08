@@ -253,7 +253,7 @@ export default function CreateVentePage() {
           <Link href="/gestion-commerciale/ventes/historique">
             <button className="flex items-center gap-2 text-slate-600 hover:text-[#1D4ED8] transition-colors">
               <ArrowLeft className="w-5 h-5" />
-              Retour à l'historique
+              Retour à l&apos;historique
             </button>
           </Link>
         </motion.div>
@@ -319,13 +319,13 @@ export default function CreateVentePage() {
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Pôle *
                 </label>
-                <PoleSelector selectedPole={selectedPole} onPoleChange={setSelectedPole} label="Pôle" />
+                <PoleSelector selectedPole={selectedPole} onPoleChange={setSelectedPole} label="Pôle" alwaysVisible showAllOption={false} />
               </div>
 
               {/* Date d'échéance */}
               <div>
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  Date d'échéance
+                  Date d&apos;échéance
                 </label>
                 <input
                   type="date"

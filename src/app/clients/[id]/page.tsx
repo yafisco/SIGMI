@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Building2, MapPin, Mail, Phone, Calendar, TrendingUp, Users, FileText, MessageSquare, FolderKanban, Plus, Edit, Trash2, Clock, Mail as MailIcon, MessageSquare as MsgIcon } from 'lucide-react';
+import { ArrowLeft, Building2, MapPin, Mail, Phone, Calendar, TrendingUp, Users, FileText, MessageSquare, FolderKanban, Plus, Edit, Trash2, Clock, Mail as MailIcon, MessageSquare as MsgIcon, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useSingleData } from '@/hooks/useData';
 import { clientsService } from '@/lib/services';
@@ -220,13 +220,19 @@ export default function ClientDetailPage() {
           <div className="relative bg-gradient-to-br from-white to-slate-50 rounded-2xl p-8 shadow-lg hover:shadow-2xl border border-slate-100 hover:border-blue-200 transition-all duration-500 overflow-hidden">
             <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-blue-100/50 to-transparent rounded-full blur-2xl" />
             <div className="flex items-start gap-6 mb-6 relative">
-              <motion.div
-                whileHover={{ rotate: 360, scale: 1.1 }}
-                transition={{ duration: 0.6 }}
-                className="w-20 h-20 bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0"
-              >
-                <Building2 className="w-10 h-10 text-white" />
-              </motion.div>
+              {client.logo_url ? (
+                <div className="w-20 h-20 bg-white rounded-2xl shadow-xl border border-slate-200 flex items-center justify-center flex-shrink-0 overflow-hidden">
+                  <img src={client.logo_url} alt={`Logo ${client.nom}`} className="w-full h-full object-contain" />
+                </div>
+              ) : (
+                <motion.div
+                  whileHover={{ rotate: 360, scale: 1.1 }}
+                  transition={{ duration: 0.6 }}
+                  className="w-20 h-20 bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] rounded-2xl flex items-center justify-center shadow-xl flex-shrink-0"
+                >
+                  <Building2 className="w-10 h-10 text-white" />
+                </motion.div>
+              )}
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
                   {client.civilite && (
@@ -237,10 +243,15 @@ export default function ClientDetailPage() {
                 {client.reference_client && (
                   <div className="text-sm text-slate-500 mb-2">Référence: {client.reference_client}</div>
                 )}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className={`inline-flex px-3 py-1 text-sm font-medium rounded-full ${CLIENT_STATUT_COLORS[client.statut]}`}>
                     {CLIENT_STATUT_LABELS[client.statut]}
                   </span>
+                  {client.poles && client.poles.length > 0 && client.poles.map((pole) => (
+                    <span key={pole} className="inline-flex px-3 py-1 text-sm font-medium rounded-full bg-blue-100 text-blue-700">
+                      {pole}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
@@ -511,7 +522,7 @@ export default function ClientDetailPage() {
 }
 
 function InteractionTimeline({ interactions }: { interactions: Interaction[] }) {
-  const typeIcons: Record<string, any> = {
+  const typeIcons: Record<string, LucideIcon> = {
     email: MailIcon,
     appel: Phone,
     réunion: MsgIcon,

@@ -3,14 +3,16 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, FileText, Plus, Minus, Save, Trash2, Download, Building2 } from 'lucide-react';
+import { ArrowLeft, FileText, Plus, Save, Trash2, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/utils/errorHandler';
-import { generateDevisPDF } from '@/lib/utils/devisTemplate';
+import { generateDevisPdfWithCachet } from '@/lib/pdf/devisPdfGenerator';
+import { entiteService } from '@/lib/services/entiteService';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { useWorkspace } from '@/hooks/useWorkspace';
+import type { EntiteEmettrice } from '@/types';
 
 const POLES = [
   'ingénierie informatique',
@@ -39,9 +41,10 @@ function CreateDevisPageContent() {
   const [formData, setFormData] = useState({
     numero: '',
     client_id: '',
+    entite_emettrice_id: '',
     pole: userPole || '',
-    date: new Date().toISOString().split('T')[0],
-    date_validite: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    date: '',
+    date_validite: '',
     objet: '',
     conditions_paiement: 'comptant',
     remise_globale: 0,
@@ -58,26 +61,12 @@ function CreateDevisPageContent() {
   const [clients, setClients] = useState<{ id: string; nom: string; adresse?: string; telephone?: string; email?: string }[]>([]);
   const [selectedClient, setSelectedClient] = useState<{ id: string; nom: string; adresse?: string; telephone?: string; email?: string } | null>(null);
   const [produits, setProduits] = useState<{ id: string; designation: string; prix_unitaire: number }[]>([]);
+  const [entites, setEntites] = useState<EntiteEmettrice[]>([]);
 
   const getBackLink = () => {
     if (from === 'gestion-commerciale') return '/gestion-commerciale';
     return '/gestion-commerciale/devis';
   };
-
-  useEffect(() => {
-    async function fetchData() {
-      const [clientsData, produitsData] = await Promise.all([
-        supabase.from('clients').select('id, nom, adresse, telephone, email').eq('statut', 'client').order('nom'),
-        supabase.from('produits').select('id, designation, prix_unitaire').eq('actif', true).order('designation'),
-      ]);
-      setClients(clientsData.data || []);
-      setProduits(produitsData.data || []);
-      
-      // Générer numéro auto
-      generateNumero();
-    }
-    fetchData();
-  }, []);
 
   const generateNumero = async () => {
     const currentYear = new Date().getFullYear();
@@ -117,6 +106,34 @@ function CreateDevisPageContent() {
     setFormData(prev => ({ ...prev, numero: newNumero }));
   };
 
+  useEffect(() => {
+    async function fetchData() {
+      const [clientsData, produitsData, entitesData] = await Promise.all([
+        supabase.from('clients').select('id, nom, adresse, telephone, email').eq('statut', 'client').order('nom'),
+        supabase.from('produits').select('id, designation, prix_unitaire').eq('actif', true).order('designation'),
+        entiteService.getAll(),
+      ]);
+      setClients(clientsData.data || []);
+      setProduits(produitsData.data || []);
+      setEntites(entitesData);
+
+      // Entité émettrice par défaut : GROUP MI, sinon l'entité marquée par défaut
+      const defaultEntite = entitesData.find(e => e.nom === 'GROUP MI') || entitesData.find(e => e.est_defaut);
+      if (defaultEntite) {
+        setFormData(prev => ({ ...prev, entite_emettrice_id: defaultEntite.id }));
+      }
+
+      // Dates par défaut et numéro auto
+      setFormData(prev => ({
+        ...prev,
+        date: prev.date || new Date().toISOString().split('T')[0],
+        date_validite: prev.date_validite || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      }));
+      generateNumero();
+    }
+    fetchData();
+  }, []);
+
   const addLigne = () => {
     setLignes([...lignes, { designation: '', quantite: 1, prix_unitaire: 0, unite: 'pièce' }]);
   };
@@ -125,7 +142,7 @@ function CreateDevisPageContent() {
     setLignes(lignes.filter((_, i) => i !== index));
   };
 
-  const updateLigne = (index: number, field: keyof LigneDevis, value: any) => {
+  const updateLigne = (index: number, field: keyof LigneDevis, value: LigneDevis[keyof LigneDevis]) => {
     const newLignes = [...lignes];
     newLignes[index] = { ...newLignes[index], [field]: value };
     setLignes(newLignes);
@@ -144,11 +161,6 @@ function CreateDevisPageContent() {
   const totalHTApresRemise = Math.max(0, totalHT - remiseGlobale);
   const tva = formData.tva_active ? totalHTApresRemise * 0.18 : 0;
   const totalTTC = totalHTApresRemise + tva;
-
-  const nombreEnLettres = (montant: number): string => {
-    // Fonction simplifiée pour convertir en lettres
-    return `${Math.round(montant).toLocaleString('fr-FR')} FCFA`;
-  };
 
   const handleClientChange = (clientId: string) => {
     setFormData({ ...formData, client_id: clientId });
@@ -201,6 +213,7 @@ function CreateDevisPageContent() {
       const { data: devis, error: devisError } = await supabase.from('devis').insert({
         numero: formData.numero,
         client_id: formData.client_id,
+        entite_emettrice_id: formData.entite_emettrice_id || null,
         pole: formData.pole,
         date: formData.date,
         date_validite: formData.date_validite || null,
@@ -229,43 +242,39 @@ function CreateDevisPageContent() {
       const { error: lignesError } = await supabase.from('lignes_devis').insert(lignesToInsert);
       if (lignesError) throw lignesError;
 
-      // Générer et télécharger le PDF avec le template professionnel
+      // Générer et télécharger le PDF avec le cachet de l'entité émettrice
       const client = clients.find(c => c.id === formData.client_id);
-      const lignesForPDF = lignes.map((l, index) => ({
-        n: index + 1,
-        designation: l.designation,
-        description: l.description || '',
-        qte: l.quantite,
-        unite: l.unite || 'pièce',
-        pu_ht: l.prix_unitaire,
-        remise: l.remise || 0,
-        total_ligne: (l.quantite * l.prix_unitaire) * (1 - ((l.remise || 0) / 100)),
-      }));
-      
-      const doc = await generateDevisPDF({
+      const entite = formData.entite_emettrice_id
+        ? await entiteService.getById(formData.entite_emettrice_id).catch(() => null)
+        : null;
+
+      const doc = await generateDevisPdfWithCachet({
         numero: formData.numero,
-        date: new Date(formData.date).toLocaleDateString('fr-FR'),
-        date_validite: formData.date_validite ? new Date(formData.date_validite).toLocaleDateString('fr-FR') : 'Non spécifiée',
-        objet: formData.objet || 'Devis client',
+        date: formData.date,
+        date_validite: formData.date_validite || undefined,
         client_nom: client?.nom || 'Client',
-        client_adresse: client?.adresse || '-',
-        client_tel: client?.telephone || '-',
-        client_email: client?.email || '-',
-        commercial_nom: 'Commercial',
-        lignes: lignesForPDF,
-        sous_total_ht: totalHT,
-        montant_remise: remiseGlobale,
+        client_adresse: client?.adresse,
+        client_telephone: client?.telephone,
+        client_email: client?.email,
+        pole: formData.pole,
+        objet: formData.objet || undefined,
+        lignes: lignes.map(l => ({
+          designation: l.designation,
+          description: l.description,
+          quantite: l.quantite,
+          prix_unitaire: l.prix_unitaire,
+          remise: l.remise,
+          total_ligne: (l.quantite * l.prix_unitaire) * (1 - ((l.remise || 0) / 100)),
+        })),
         total_ht: totalHTApresRemise,
-        taux_tva: 18,
-        montant_tva: tva,
+        remise_globale: remiseGlobale,
+        tva,
         total_ttc: totalTTC,
-        total_ttc_en_lettres: nombreEnLettres(totalTTC),
         conditions_paiement: formData.conditions_paiement,
-        delai_livraison: 'À confirmer',
-        garantie: 'Selon conditions générales',
-        notes_client: formData.notes_client || '',
+        notes_client: formData.notes_client || undefined,
+        entite,
       });
-      
+
       doc.save(`Devis_${formData.numero}.pdf`);
 
       await Swal.fire({
@@ -341,6 +350,23 @@ function CreateDevisPageContent() {
                       ))}
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#0891B2]" />
+                    Entité émettrice
+                  </label>
+                  <select
+                    value={formData.entite_emettrice_id}
+                    onChange={(e) => setFormData({ ...formData, entite_emettrice_id: e.target.value })}
+                    className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0891B2] focus:border-[#0891B2] transition-all hover:border-slate-300 text-slate-900 bg-white"
+                  >
+                    <option value="">Sélectionnez une entité</option>
+                    {entites.map((entite) => (
+                      <option key={entite.id} value={entite.id}>{entite.nom}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -583,7 +609,7 @@ function CreateDevisPageContent() {
                   <span>{totalTTC.toLocaleString('fr-FR')} FCFA</span>
                 </div>
                 <div className="text-sm text-slate-500 italic">
-                  {nombreEnLettres(totalTTC)}
+                  {Math.round(totalTTC).toLocaleString('fr-FR')} FCFA
                 </div>
               </div>
             </div>

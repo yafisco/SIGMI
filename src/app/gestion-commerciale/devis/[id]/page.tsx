@@ -3,13 +3,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { ArrowLeft, FileText, Edit, CheckCircle, XCircle, Clock, Download, Printer, RefreshCw } from 'lucide-react';
+import { ArrowLeft, FileText, Edit, CheckCircle, XCircle, Clock, Download, Printer, RefreshCw, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import type { Devis, LigneDevis } from '@/types';
-import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatDate, formatMontant, formatValeur } from '@/lib/pdf/pdfLayout';
-import autoTable from 'jspdf-autotable';
+import { generateDevisPdfWithCachet } from '@/lib/pdf/devisPdfGenerator';
+import { entiteService } from '@/lib/services/entiteService';
+import { emailService } from '@/lib/services/emailService';
 import { invoiceService } from '@/lib/services/invoiceService';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
@@ -33,7 +34,10 @@ export default function DevisDetailPage() {
         .single();
 
       if (devisData) {
-        setDevis(devisData);
+        setDevis({
+          ...devisData,
+          client_nom: devisData.clients?.nom,
+        });
       }
 
       const { data: lignesData } = await supabase
@@ -64,67 +68,50 @@ export default function DevisDetailPage() {
     window.print();
   };
 
+  const buildDevisPdfData = async () => {
+    if (!devis) return null;
+
+    const entite = devis.entite_emettrice_id
+      ? await entiteService.getById(devis.entite_emettrice_id).catch(() => null)
+      : null;
+
+    const tva = Math.max(0, devis.total_ttc - devis.total_ht);
+
+    return {
+      numero: devis.numero,
+      date: devis.date,
+      date_validite: devis.date_validite,
+      client_nom: devis.clients?.nom || devis.client_nom,
+      client_adresse: devis.clients?.adresse,
+      client_telephone: devis.clients?.telephone,
+      client_email: devis.clients?.email,
+      pole: devis.pole,
+      objet: devis.objet,
+      lignes: lignes.map(l => ({
+        designation: l.designation,
+        description: l.description,
+        quantite: l.quantite,
+        prix_unitaire: l.prix_unitaire,
+        remise: l.remise,
+        total_ligne: l.sous_total,
+      })),
+      total_ht: devis.total_ht,
+      tva: tva > 0 ? tva : undefined,
+      total_ttc: devis.total_ttc,
+      conditions_paiement: devis.conditions_paiement,
+      notes_client: devis.notes_client || devis.notes,
+      entite,
+    };
+  };
+
   const handleDownloadPDF = async () => {
     if (!devis) return;
 
     try {
-      const { doc } = await createPDFWithTemplate('portrait', {
-        title: `DEVIS N° ${devis.numero}`,
-        date: formatDate(devis.date),
-      });
+      const pdfData = await buildDevisPdfData();
+      if (!pdfData) return;
 
-      addCenteredTitle(doc, `DEVIS N° ${devis.numero}`, 15);
-
-      const tableData = lignes.map((ligne, index) => [
-        (index + 1).toString(),
-        ligne.designation,
-        ligne.quantite.toString(),
-        formatMontant(ligne.prix_unitaire),
-        formatMontant(ligne.quantite * ligne.prix_unitaire),
-      ]);
-
-      autoTable(doc, {
-        startY: 35,
-        head: [['#', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
-        body: tableData,
-        foot: [
-          ['', '', 'Total HT', formatMontant(devis.total_ht)],
-          ['', '', 'TTC (18%)', formatMontant(devis.total_ttc)],
-        ],
-        theme: 'grid' as const,
-        styles: {
-          fontSize: 9,
-          cellPadding: 3,
-          valign: 'middle',
-          lineColor: [200, 200, 200],
-          lineWidth: 0.1,
-          overflow: 'linebreak' as const,
-        },
-        headStyles: {
-          fillColor: [51, 51, 51],
-          textColor: 255,
-          fontStyle: 'bold',
-        },
-        columnStyles: {
-          0: { halign: 'center', cellWidth: 10 },
-          1: { halign: 'left', cellWidth: 70 },
-          2: { halign: 'center', cellWidth: 25 },
-          3: { halign: 'right', cellWidth: 35 },
-          4: { halign: 'right', cellWidth: 35 },
-        },
-        margin: { top: 35, left: 15, right: 15, bottom: 20 }, // bottom augmenté pour pagination hors tableau
-      });
-
-      const totalPages = (doc as any).internal.getNumberOfPages();
-      for (let i = 1; i <= totalPages; i++) {
-        (doc as any).setPage(i);
-        const pageWidth = (doc as any).internal.pageSize.getWidth();
-        const pageHeight = (doc as any).internal.pageSize.getHeight();
-        (doc as any).setFontSize(8);
-        (doc as any).setTextColor(150, 150, 150);
-        (doc as any).text(`Page ${i} / ${totalPages}`, pageWidth - 20 - 15, pageHeight - 10, { align: 'right' });
-      }
-
+      const doc = await generateDevisPdfWithCachet(pdfData);
       doc.save(`Devis_${devis.numero}.pdf`);
 
       await Swal.fire({
@@ -134,10 +121,103 @@ export default function DevisDetailPage() {
         confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
       });
-    } catch (error) {
+    } catch {
       await Swal.fire({
         title: 'Erreur',
         text: 'Erreur lors du téléchargement',
+        icon: 'error',
+        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+    }
+  };
+
+  const handleEnvoyerParEmail = async () => {
+    if (!devis) return;
+
+    const { value: email } = await Swal.fire({
+      title: 'Envoyer le devis par email',
+      input: 'email',
+      inputLabel: 'Adresse email du client',
+      inputValue: devis.clients?.email || '',
+      inputPlaceholder: 'client@exemple.com',
+      showCancelButton: true,
+      confirmButtonText: 'Envoyer',
+      cancelButtonText: 'Annuler',
+      confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
+      cancelButtonColor: SWEETALERT_CONFIG.cancelButtonColor,
+      customClass: SWEETALERT_CONFIG.customClass,
+      inputValidator: (value) => {
+        if (!value) return 'Veuillez saisir une adresse email';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Adresse email invalide';
+        return null;
+      },
+    });
+
+    if (!email) return;
+
+    await Swal.fire({
+      title: 'Envoi en cours...',
+      text: 'Génération du PDF et envoi de l\'email',
+      allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(),
+    });
+
+    try {
+      const pdfData = await buildDevisPdfData();
+      if (!pdfData) return;
+
+      const doc = await generateDevisPdfWithCachet(pdfData);
+      const pdfBlob = doc.output('blob');
+
+      // Upload du PDF dans le storage pour obtenir une URL publique
+      const fileName = `devis/${new Date().getFullYear()}/${devis.numero}.pdf`;
+      const { error: uploadError } = await supabase.storage
+        .from('documents')
+        .upload(fileName, pdfBlob, { contentType: 'application/pdf', upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('documents')
+        .getPublicUrl(fileName);
+
+      await emailService.sendEmail({
+        to: email,
+        subject: `Devis ${devis.numero} - ${pdfData.entite?.nom || 'GROUP MI'}`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+            <h2 style="color: #1D4ED8;">Devis ${devis.numero}</h2>
+            <p>Bonjour,</p>
+            <p>Veuillez trouver ci-joint votre devis <strong>${devis.numero}</strong>${pdfData.entite ? ` émis par <strong>${pdfData.entite.nom}</strong>` : ''}.</p>
+            <p>Total TTC : <strong>${devis.total_ttc.toLocaleString('fr-FR')} FCFA</strong></p>
+            <p style="margin: 24px 0;">
+              <a href="${publicUrl}" style="background-color: #1D4ED8; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">Télécharger le devis (PDF)</a>
+            </p>
+            <p>Cordialement,<br/>L'équipe ${pdfData.entite?.nom || 'GROUP MI'}</p>
+          </div>
+        `,
+        text: `Devis ${devis.numero} - ${pdfData.entite?.nom || 'GROUP MI'}\nTéléchargez le PDF : ${publicUrl}`,
+      });
+
+      // Passer le devis en 'envoyé' s'il est encore brouillon
+      if (devis.statut === 'brouillon') {
+        await supabase.from('devis').update({ statut: 'envoyé' }).eq('id', devis.id);
+        setDevis(prev => prev ? { ...prev, statut: 'envoyé' } : prev);
+      }
+
+      await Swal.fire({
+        title: 'Envoyé !',
+        text: `Le devis a été envoyé à ${email}`,
+        icon: 'success',
+        confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+    } catch (error) {
+      console.error('Erreur envoi devis:', error);
+      await Swal.fire({
+        title: 'Erreur',
+        text: 'Erreur lors de l\'envoi du devis',
         icon: 'error',
         confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
@@ -201,7 +281,7 @@ export default function DevisDetailPage() {
         });
 
         router.push(`/gestion-commerciale/ventes/${facture.id}`);
-      } catch (error) {
+      } catch {
         await Swal.fire({
           title: 'Erreur',
           text: 'Erreur lors de la conversion.',
@@ -283,6 +363,10 @@ export default function DevisDetailPage() {
                 <Download className="w-4 h-4 mr-2" />
                 PDF
               </Button>
+              <Button variant="outline" onClick={handleEnvoyerParEmail}>
+                <Mail className="w-4 h-4 mr-2" />
+                Envoyer par email
+              </Button>
             </div>
           </div>
 
@@ -320,7 +404,7 @@ export default function DevisDetailPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {lignes.map((ligne, index) => (
+                    {lignes.map((ligne) => (
                       <tr key={ligne.id} className="border-b border-slate-100">
                         <td className="px-4 py-3 text-sm text-slate-900">{ligne.designation}</td>
                         <td className="px-4 py-3 text-sm text-right text-slate-600">{ligne.quantite}</td>

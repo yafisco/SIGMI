@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { generateBLPDF } from '@/lib/pdf/blPdfGenerator';
+import { blService } from '@/lib/services/blService';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 
@@ -234,14 +235,81 @@ export default function BLDetailPage() {
     });
 
     if (result.isConfirmed) {
-      // TODO: Implémenter création reliquat
-      await Swal.fire({
-        title: 'Info',
-        text: 'Création reliquat à implémenter',
-        icon: 'info',
-        confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
-        customClass: SWEETALERT_CONFIG.customClass,
-      });
+      const lignesReliquat = lignes.filter(l => l.qte_commandee - l.qte_livree > 0);
+
+      if (lignesReliquat.length === 0) {
+        await Swal.fire({
+          title: 'Info',
+          text: 'Il ne reste aucune quantité à livrer sur ce BL.',
+          icon: 'info',
+          confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+        return;
+      }
+
+      try {
+        if (!bl.entite_emettrice_id) throw new Error('Entité émettrice manquante');
+
+        const numero = await blService.genererNumeroBL(bl.entite_emettrice_id);
+
+        const { data: newBL, error: blError } = await supabase
+          .from('bons_livraison')
+          .insert({
+            numero,
+            entite_emettrice_id: bl.entite_emettrice_id,
+            statut: 'brouillon',
+            date_livraison: new Date().toISOString().split('T')[0],
+            client_id: bl.client_id,
+            adresse_livraison: bl.adresse_livraison,
+            contact_livraison: bl.contact_livraison,
+            facture_id: bl.facture_id || null,
+            devis_id: bl.devis_id || null,
+            ref_bon_commande_client: bl.ref_bon_commande_client,
+            livreur: bl.livreur,
+            mode_livraison: bl.mode_livraison,
+            observations: `Reliquat du BL ${bl.numero}`,
+            notes_internes: bl.notes_internes,
+          })
+          .select()
+          .single();
+
+        if (blError) throw blError;
+
+        for (const [index, ligne] of lignesReliquat.entries()) {
+          const { error: ligneError } = await supabase
+            .from('lignes_bl')
+            .insert({
+              bl_id: newBL.id,
+              produit_id: ligne.produit_id || null,
+              designation: ligne.designation,
+              description: ligne.description,
+              qte_commandee: ligne.qte_commandee - ligne.qte_livree,
+              qte_livree: 0,
+              ordre: index,
+            });
+
+          if (ligneError) throw ligneError;
+        }
+
+        await Swal.fire({
+          title: 'Reliquat créé !',
+          text: `Le BL ${numero} a été créé comme brouillon avec les quantités restantes.`,
+          icon: 'success',
+          confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+
+        router.push(`/gestion-commerciale/bl/${newBL.id}`);
+      } catch (error) {
+        await Swal.fire({
+          title: 'Erreur',
+          text: 'Erreur lors de la création du reliquat',
+          icon: 'error',
+          confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+      }
     }
   };
 

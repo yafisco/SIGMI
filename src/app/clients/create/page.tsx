@@ -1,13 +1,14 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Building2, MapPin, Mail, Phone, Save, Globe, TrendingUp, Users, User, Briefcase, Upload, X } from 'lucide-react';
 import Link from 'next/link';
 import { useCreateClient } from '@/lib/api/useClients';
 import { clientSchema, ClientFormData } from '@/lib/schemas/clientSchema';
-import { CLIENT_STATUT_OPTIONS } from '@/lib/constants';
+import { CLIENT_STATUT_OPTIONS, POLE_OPTIONS } from '@/lib/constants';
+import type { Pole } from '@/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion } from 'framer-motion';
@@ -16,6 +17,17 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { createClient as supabaseClient } from '@/lib/supabase/client';
+
+async function uploadClientLogo(file: File): Promise<string> {
+  const supabase = supabaseClient();
+  const fileName = `${Date.now()}-${file.name}`;
+  const { error } = await supabase.storage.from('client-logos').upload(fileName, file);
+
+  if (error) throw error;
+
+  const { data: { publicUrl } } = supabase.storage.from('client-logos').getPublicUrl(fileName);
+  return publicUrl;
+}
 
 function CreateClientPageContent() {
   const router = useRouter();
@@ -28,11 +40,7 @@ function CreateClientPageContent() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [isProspect, setIsProspect] = useState(statutParam === 'prospect');
-
-  useEffect(() => {
-    setIsProspect(statutParam === 'prospect');
-  }, [statutParam]);
+  const isProspect = statutParam === 'prospect';
 
   const getBackLink = () => {
     if (isProspect) return '/commercial/prospection';
@@ -60,17 +68,6 @@ function CreateClientPageContent() {
     setLogoPreview(null);
   };
 
-  const uploadLogo = async (file: File): Promise<string> => {
-    const supabase = supabaseClient();
-    const fileName = `${Date.now()}-${file.name}`;
-    const { data, error } = await supabase.storage.from('client-logos').upload(fileName, file);
-
-    if (error) throw error;
-
-    const { data: { publicUrl } } = supabase.storage.from('client-logos').getPublicUrl(fileName);
-    return publicUrl;
-  };
-
   const {
     register,
     handleSubmit,
@@ -93,6 +90,7 @@ function CreateClientPageContent() {
       statut: isProspect ? 'prospect' : 'client',
       assigned_to: '',
       logo_url: '',
+      pole: '',
     },
   });
 
@@ -103,7 +101,7 @@ function CreateClientPageContent() {
       if (logoFile) {
         setUploading(true);
         try {
-          logoUrl = await uploadLogo(logoFile);
+          logoUrl = await uploadClientLogo(logoFile);
         } catch (error) {
           console.error('Erreur lors de l\'upload du logo:', error);
           await Swal.fire({
@@ -134,6 +132,7 @@ function CreateClientPageContent() {
         statut: data.statut,
         assigned_to: data.assigned_to || undefined,
         logo_url: logoUrl || undefined,
+        poles: data.pole ? [data.pole as Pole] : [],
       });
 
       await Swal.fire({
@@ -235,7 +234,7 @@ function CreateClientPageContent() {
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
                       <Upload className="w-4 h-4 text-[#1D4ED8]" />
-                      Logo de l'entreprise
+                      Logo de l&apos;entreprise
                     </label>
                     <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-[#1D4ED8] transition-colors">
                       {logoPreview ? (
@@ -372,6 +371,24 @@ function CreateClientPageContent() {
                 </div>
                 
                 <div className="space-y-5 relative">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-[#D4AF37]" />
+                      Pôle rattaché
+                    </label>
+                    <select
+                      {...register('pole')}
+                      className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20 transition-all duration-300"
+                    >
+                      <option value="">Aucun pôle / Transversal</option>
+                      {POLE_OPTIONS.filter((p) => p.value !== 'transversal').map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-2">Secteur d&apos;activité</label>
                     <input

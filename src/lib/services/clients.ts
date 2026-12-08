@@ -14,10 +14,10 @@ export const clientsService = {
     return data || [];
   },
 
-  // Récupérer un client par ID
+  // Récupérer un client par ID (table complète : la vue v_clients_detail ne contient pas toutes les colonnes)
   async getById(id: string): Promise<Client | null> {
     const { data, error } = await supabase
-      .from('v_clients_detail')
+      .from('clients')
       .select('*')
       .eq('id', id)
       .single();

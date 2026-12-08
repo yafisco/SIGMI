@@ -199,7 +199,7 @@ export default function BLPage() {
             <div className="flex gap-2">
               <select
                 value={filterStatut}
-                onChange={(e) => setFilterStatut(e.target.value as any)}
+                onChange={(e) => setFilterStatut(e.target.value as typeof filterStatut)}
                 className="px-4 py-3 rounded-xl border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-all duration-300"
               >
                 <option value="all">Tous les statuts</option>

@@ -9,16 +9,9 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { useWorkspace } from '@/hooks/useWorkspace';
-
-const POLES = [
-  'ingénierie informatique',
-  'génie civil et btp',
-  'agrobusiness',
-  'trading international',
-  'transition énergétique',
-  'centre d\'incubation et d\'impulsion des entreprises',
-];
+import { entiteService } from '@/lib/services/entiteService';
+import { blService } from '@/lib/services/blService';
+import type { EntiteEmettrice } from '@/types';
 
 interface LigneBL {
   id: string;
@@ -51,16 +44,16 @@ interface Devis {
 
 export default function CreateBLPage() {
   const router = useRouter();
-  const { pole: userPole } = useWorkspace();
   const [clients, setClients] = useState<Client[]>([]);
   const [factures, setFactures] = useState<Facture[]>([]);
   const [devis, setDevis] = useState<Devis[]>([]);
+  const [entites, setEntites] = useState<EntiteEmettrice[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState({
-    entite_emettrice_id: userPole || '',
+    entite_emettrice_id: '',
     client_id: '',
     date_livraison: new Date().toISOString().split('T')[0],
     adresse_livraison: '',
@@ -78,15 +71,22 @@ export default function CreateBLPage() {
 
   useEffect(() => {
     async function fetchData() {
-      const [clientsData, facturesData, devisData] = await Promise.all([
+      const [clientsData, facturesData, devisData, entitesData] = await Promise.all([
         supabase.from('clients').select('id, nom, adresse, contact'),
         supabase.from('ventes').select('id, numero, client_id').not('type_document', 'eq', 'proforma'),
         supabase.from('devis').select('id, numero, client_id').eq('statut', 'accepté'),
+        entiteService.getAll(),
       ]);
 
       setClients(clientsData.data || []);
       setFactures(facturesData.data || []);
       setDevis(devisData.data || []);
+      setEntites(entitesData);
+
+      const defaultEntite = entitesData.find(e => e.est_defaut);
+      if (defaultEntite) {
+        setFormData(prev => ({ ...prev, entite_emettrice_id: defaultEntite.id }));
+      }
       setLoading(false);
     }
     fetchData();
@@ -178,17 +178,17 @@ export default function CreateBLPage() {
     setLignes(lignes.filter(l => l.id !== id));
   };
 
-  const updateLigne = (id: string, field: keyof LigneBL, value: any) => {
+  const updateLigne = (id: string, field: keyof LigneBL, value: LigneBL[keyof LigneBL]) => {
     setLignes(lignes.map(l => l.id === id ? { ...l, [field]: value } : l));
   };
 
   const handleSave = async (valider: boolean = false) => {
     setFieldErrors({});
-    if (!formData.entite_emettrice_id.trim()) {
-      setFieldErrors({ entite_emettrice_id: 'Le pôle est obligatoire' });
+    if (!formData.entite_emettrice_id) {
+      setFieldErrors({ entite_emettrice_id: 'L\'entité émettrice est obligatoire' });
       await Swal.fire({
         title: 'Erreur',
-        text: 'Veuillez sélectionner un pôle',
+        text: 'Veuillez sélectionner une entité émettrice',
         icon: 'error',
         confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
@@ -220,10 +220,14 @@ export default function CreateBLPage() {
 
     setSaving(true);
     try {
+      // Générer le numéro du BL avant insertion (colonne NOT NULL)
+      const numero = await blService.genererNumeroBL(formData.entite_emettrice_id);
+
       // Créer le BL
       const { data: blData, error: blError } = await supabase
         .from('bons_livraison')
         .insert({
+          numero,
           entite_emettrice_id: formData.entite_emettrice_id || null,
           statut: valider ? 'valide' : 'brouillon',
           date_livraison: formData.date_livraison,
@@ -243,22 +247,9 @@ export default function CreateBLPage() {
 
       if (blError) throw blError;
 
-      // Générer le numéro si validé
-      if (valider && formData.entite_emettrice_id) {
-        const annee = new Date().getFullYear();
-        const { data: numeroData } = await supabase.rpc('generer_numero_bl', {
-          p_entite_id: formData.entite_emettrice_id,
-          p_annee: annee,
-        });
-
-        if (numeroData) {
-          await supabase.from('bons_livraison').update({ numero: numeroData }).eq('id', blData.id);
-        }
-      }
-
       // Créer les lignes
-      for (const ligne of lignes) {
-        const { data: ligneData } = await supabase
+      for (const [index, ligne] of lignes.entries()) {
+        const { data: ligneData, error: ligneError } = await supabase
           .from('lignes_bl')
           .insert({
             bl_id: blData.id,
@@ -267,18 +258,22 @@ export default function CreateBLPage() {
             description: ligne.description,
             qte_commandee: ligne.qte_commandee,
             qte_livree: ligne.qte_livree,
+            ordre: index,
           })
           .select()
           .single();
 
+        if (ligneError) throw ligneError;
+
         // Créer les numéros de série
         if (ligneData && ligne.numeros_serie.length > 0) {
-          for (const numero of ligne.numeros_serie) {
-            await supabase.from('numeros_serie_bl').insert({
+          const { error: nsError } = await supabase.from('numeros_serie_bl').insert(
+            ligne.numeros_serie.map(numero => ({
               ligne_bl_id: ligneData.id,
               numero_serie: numero,
-            });
-          }
+            }))
+          );
+          if (nsError) throw nsError;
         }
       }
 
@@ -345,7 +340,7 @@ export default function CreateBLPage() {
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-[#1D4ED8]" />
-                  Pôle *
+                  Entité émettrice *
                 </label>
                 <select
                   value={formData.entite_emettrice_id}
@@ -354,10 +349,10 @@ export default function CreateBLPage() {
                     fieldErrors.entite_emettrice_id ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-[#1D4ED8]'
                   }`}
                 >
-                  <option value="">Sélectionner un pôle</option>
-                  {POLES.map((pole) => (
-                    <option key={pole} value={pole}>
-                      {pole.charAt(0).toUpperCase() + pole.slice(1)}
+                  <option value="">Sélectionner une entité</option>
+                  {entites.map((entite) => (
+                    <option key={entite.id} value={entite.id}>
+                      {entite.nom}
                     </option>
                   ))}
                 </select>
@@ -462,7 +457,7 @@ export default function CreateBLPage() {
                 <label className="block text-sm font-medium text-slate-700 mb-2">Mode de livraison *</label>
                 <select
                   value={formData.mode_livraison}
-                  onChange={(e) => setFormData({ ...formData, mode_livraison: e.target.value as any })}
+                  onChange={(e) => setFormData({ ...formData, mode_livraison: e.target.value as typeof formData.mode_livraison })}
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
                 >
                   <option value="sur site">Sur site</option>
@@ -591,7 +586,7 @@ export default function CreateBLPage() {
                 className="flex-1 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white"
               >
                 <Save className="w-4 h-4 mr-2" />
-                {saving ? 'Validation...' : 'Valider et générer numéro'}
+                {saving ? 'Validation...' : 'Valider'}
               </Button>
             </div>
           </div>
