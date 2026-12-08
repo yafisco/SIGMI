@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatDate, formatMontant } from '@/lib/pdf/pdfLayout';
 import autoTable from 'jspdf-autotable';
+import jsPDF from 'jspdf';
 import { paymentService } from '@/lib/services/paymentService';
 import PaymentModal from '@/components/PaymentModal';
 import Swal from 'sweetalert2';
@@ -78,13 +79,72 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      const { doc } = await createPDFWithTemplate('portrait', {
-        title: `FACTURE N° ${vente.numero}`,
-        date: formatDate(vente.date),
-      });
+      const doc = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 15;
+      let yPos = 20;
 
-      addCenteredTitle(doc, `FACTURE N° ${vente.numero}`, 15);
+      // En-tête
+      doc.setFontSize(18);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(47, 59, 76);
+      doc.text('GROUP MI', margin, yPos);
+      yPos += 8;
 
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 100, 100);
+      doc.text('Ingénierie Informatique, Génie Civil & BTP, Transition Energétique, Trading International', margin, yPos);
+      yPos += 12;
+
+      // Ligne de séparation
+      doc.setDrawColor(212, 167, 44);
+      doc.setLineWidth(0.5);
+      doc.line(margin, yPos, pageWidth - margin, yPos);
+      yPos += 12;
+
+      // Client à droite
+      const clientX = pageWidth - margin - 70;
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(47, 59, 76);
+      doc.text('CLIENT :', clientX, yPos);
+      yPos += 6;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+      if (vente.client_nom) {
+        doc.text(vente.client_nom, clientX, yPos);
+        yPos += 5;
+      }
+      // Les champs adresse/telephone/email ne sont pas dans Vente,
+      // mais dans la table clients liée. Pour l'instant on les ignore.
+
+      // Réinitialiser Y pour titre et infos facture
+      yPos = 55;
+
+      // Titre centré
+      doc.setFontSize(18);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(47, 59, 76);
+      doc.text(`FACTURE N° ${vente.numero}`, pageWidth / 2, yPos, { align: 'center' });
+      yPos += 12;
+
+      // Date et référence
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+      doc.text(`Date : ${new Date(vente.date).toLocaleDateString('fr-FR')}`, margin, yPos);
+      yPos += 6;
+      // reference is optional, so check if it exists
+      // if (vente.reference) {
+      //   doc.text(`Référence : ${vente.reference}`, margin, yPos);
+      //   yPos += 10;
+      // }
+      yPos += 10;
+
+      // Tableau des lignes
       const tableData = lignes.map((ligne, index) => [
         (index + 1).toString(),
         ligne.produits?.reference || 'N/A',
@@ -95,7 +155,7 @@ export default function VenteDetailPage() {
       ]);
 
       autoTable(doc, {
-        startY: 35,
+        startY: yPos,
         head: [['#', 'Réf.', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
         body: tableData,
         foot: [
@@ -106,13 +166,13 @@ export default function VenteDetailPage() {
           fontSize: 9,
           cellPadding: 3,
           valign: 'middle',
-          lineColor: [200, 200, 200],
-          lineWidth: 0.1,
+          lineColor: [184, 194, 207],
+          lineWidth: 0.5,
           overflow: 'linebreak' as const,
         },
         headStyles: {
-          fillColor: [51, 51, 51],
-          textColor: 255,
+          fillColor: [47, 59, 76],
+          textColor: [255, 255, 255],
           fontStyle: 'bold',
         },
         columnStyles: {
@@ -123,17 +183,28 @@ export default function VenteDetailPage() {
           4: { halign: 'right', cellWidth: 30 },
           5: { halign: 'right', cellWidth: 30 },
         },
+        margin: { left: margin, right: margin },
       });
 
+      // Pagination
       const totalPages = (doc as any).internal.getNumberOfPages();
       for (let i = 1; i <= totalPages; i++) {
-        (doc as any).setPage(i);
-        const pageWidth = (doc as any).internal.pageSize.getWidth();
-        const pageHeight = (doc as any).internal.pageSize.getHeight();
-        (doc as any).setFontSize(8);
-        (doc as any).setTextColor(150, 150, 150);
-        (doc as any).text(`Page ${i} / ${totalPages}`, pageWidth - 20 - 15, pageHeight - 30 - 5, { align: 'right' });
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(128, 128, 128);
+        doc.text(`Page ${i} / ${totalPages}`, pageWidth - margin, pageHeight - 10, { align: 'right' });
       }
+
+      // Signature en bas
+      const signatureY = pageHeight - 40;
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(60, 60, 60);
+      doc.text(`Fait à Thiès, le ${new Date(vente.date).toLocaleDateString('fr-FR')}`, margin, signatureY);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Le Directeur Général', margin, signatureY + 7);
+      doc.setDrawColor(184, 194, 207);
+      doc.line(margin, signatureY + 12, margin + 45, signatureY + 12);
 
       doc.save(`Facture_${vente.numero}.pdf`);
 
