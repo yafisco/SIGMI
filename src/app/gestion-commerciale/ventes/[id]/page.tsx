@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatDate, formatMontant } from '@/lib/pdf/pdfLayout';
-import autoTable from 'jspdf-autotable';
+import autoTable, { type HookData } from 'jspdf-autotable';
 import jsPDF from 'jspdf';
 import { paymentService } from '@/lib/services/paymentService';
 import PaymentModal from '@/components/PaymentModal';
