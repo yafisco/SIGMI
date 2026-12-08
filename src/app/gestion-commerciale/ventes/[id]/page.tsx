@@ -79,30 +79,15 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      const doc = new jsPDF('p', 'mm', 'a4');
+      // Charger le template depuis le bucket Supabase
+      const { doc, template } = await createPDFWithTemplate('facture_groupmi', {
+        title: `FACTURE N° ${vente.numero}`,
+        date: formatDate(vente.date),
+      });
+
+      const margin = template.marges.gauche;
       const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = 15;
-      let yPos = 20;
-
-      // En-tête
-      doc.setFontSize(18);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(47, 59, 76);
-      doc.text('GROUP MI', margin, yPos);
-      yPos += 8;
-
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
-      doc.text('Ingénierie Informatique, Génie Civil & BTP, Transition Energétique, Trading International', margin, yPos);
-      yPos += 12;
-
-      // Ligne de séparation
-      doc.setDrawColor(212, 167, 44);
-      doc.setLineWidth(0.5);
-      doc.line(margin, yPos, pageWidth - margin, yPos);
-      yPos += 12;
+      let yPos = template.marges.haut;
 
       // Client à droite
       const clientX = pageWidth - margin - 70;
@@ -118,30 +103,19 @@ export default function VenteDetailPage() {
         doc.text(vente.client_nom, clientX, yPos);
         yPos += 5;
       }
-      // Les champs adresse/telephone/email ne sont pas dans Vente,
-      // mais dans la table clients liée. Pour l'instant on les ignore.
 
       // Réinitialiser Y pour titre et infos facture
-      yPos = 55;
+      yPos = template.marges.haut + 10;
 
-      // Titre centré - toujours FACTURE (pas de PROFORMA)
-      doc.setFontSize(18);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(47, 59, 76);
-      doc.text(`FACTURE N° ${vente.numero}`, pageWidth / 2, yPos, { align: 'center' });
-      yPos += 12;
+      // Titre centré - toujours FACTURE
+      addCenteredTitle(doc, `FACTURE N° ${vente.numero}`, yPos, 16);
+      yPos += 15;
 
-      // Date et référence
+      // Date
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(60, 60, 60);
       doc.text(`Date : ${new Date(vente.date).toLocaleDateString('fr-FR')}`, margin, yPos);
-      yPos += 6;
-      // reference is optional, so check if it exists
-      // if (vente.reference) {
-      //   doc.text(`Référence : ${vente.reference}`, margin, yPos);
-      //   yPos += 10;
-      // }
       yPos += 10;
 
       // Tableau des lignes
@@ -184,27 +158,12 @@ export default function VenteDetailPage() {
           5: { halign: 'right', cellWidth: 30 },
         },
         margin: { left: margin, right: margin },
+        didDrawPage: (data: HookData) => {
+          const totalPages = data.doc.internal.getNumberOfPages();
+          const currentPage = data.doc.internal.getCurrentPageInfo().pageNumber;
+          addPagination(data.doc, currentPage, totalPages, template);
+        },
       });
-
-      // Pagination
-      const totalPages = (doc as any).internal.getNumberOfPages();
-      for (let i = 1; i <= totalPages; i++) {
-        doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(128, 128, 128);
-        doc.text(`Page ${i} / ${totalPages}`, pageWidth - margin, pageHeight - 10, { align: 'right' });
-      }
-
-      // Signature en bas
-      const signatureY = pageHeight - 40;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(60, 60, 60);
-      doc.text(`Fait à Thiès, le ${new Date(vente.date).toLocaleDateString('fr-FR')}`, margin, signatureY);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Le Directeur Général', margin, signatureY + 7);
-      doc.setDrawColor(184, 194, 207);
-      doc.line(margin, signatureY + 12, margin + 45, signatureY + 12);
 
       doc.save(`Facture_${vente.numero}.pdf`);
 
