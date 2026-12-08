@@ -107,7 +107,8 @@ function EditProduitPageContent() {
     setError('');
 
     try {
-      const { error } = await supabase.from('produits').update({
+      console.log('Sauvegarde produit:', { id, formData });
+      const { error, data } = await supabase.from('produits').update({
         reference: formData.reference,
         designation: formData.designation,
         description: formData.description,
@@ -118,11 +119,16 @@ function EditProduitPageContent() {
         stock_minimum: parseInt(formData.stock_minimum),
         actif: formData.actif,
         image_url: formData.image_url || null,
-      }).eq('id', id);
+      }).eq('id', id).select();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Erreur update produit:', error);
+        throw error;
+      }
+      console.log('Produit modifié:', data);
       router.push('/gestion-commerciale/produits');
     } catch (err) {
+      console.error('Erreur handleSubmit:', err);
       setError(errorMessage(err, 'Erreur lors de la modification du produit'));
       setLoading(false);
     }
