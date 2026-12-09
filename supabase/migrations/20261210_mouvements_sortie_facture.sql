@@ -13,7 +13,7 @@ BEGIN
   WHERE id = p_facture_id;
 
   -- Insérer un mouvement de sortie pour chaque ligne de produit
-  INSERT INTO mouvements_stock (produit_id, type, quantite, source, notes, date)
+  INSERT INTO mouvements_stock (produit_id, type_mouvement, quantite, source, notes, date)
   SELECT 
     lv.produit_id,
     'sortie',
@@ -42,10 +42,10 @@ SECURITY DEFINER
 AS $$
 BEGIN
   -- Insérer des mouvements d'entrée inverses pour annuler les sorties
-  INSERT INTO mouvements_stock (produit_id, type, quantite, source, notes, date)
+  INSERT INTO mouvements_stock (produit_id, type_mouvement, quantite, source, notes, date)
   SELECT 
     ms.produit_id,
-    'entree',
+    'entrée',
     ms.quantite,
     'annulation',
     'Annulation facture N° ' || v.numero,

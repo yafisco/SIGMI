@@ -5,8 +5,8 @@ SELECT
   p.designation,
   p.reference,
   COALESCE(
-    SUM(CASE WHEN m.type = 'entree' THEN m.quantite ELSE 0 END) -
-    SUM(CASE WHEN m.type = 'sortie' THEN m.quantite ELSE 0 END),
+    SUM(CASE WHEN m.type_mouvement = 'entrée' THEN m.quantite ELSE 0 END) -
+    SUM(CASE WHEN m.type_mouvement = 'sortie' THEN m.quantite ELSE 0 END),
     0
   ) AS stock_disponible
 FROM produits p

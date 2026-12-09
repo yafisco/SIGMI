@@ -122,7 +122,7 @@ function CreateProduitPageContent() {
       if (stockInitial > 0) {
         await supabase.from('mouvements_stock').insert({
           produit_id: produit.id,
-          type: 'entree',
+          type_mouvement: 'entrée',
           quantite: stockInitial,
           source: 'ajustement',
           notes: 'Stock initial',
