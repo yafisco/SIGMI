@@ -1,6 +1,19 @@
 // Types pour SIGMI - Système d'Information GROUP MI
 // Basé sur le cahier des charges version 2.0
 
+// Jointures pour Supabase
+export interface Client {
+  id: string;
+  nom: string;
+  [key: string]: any;
+}
+
+export interface Produit {
+  id: string;
+  designation: string;
+  [key: string]: any;
+}
+
 export type Pole =
   | 'ingénierie informatique'
   | 'génie civil et BTP'
@@ -562,6 +575,7 @@ export interface MouvementStock {
   responsable_nom?: string;
   notes?: string;
   created_at: string;
+  produits?: Produit;
 }
 
 export interface CreateMouvementStockInput {
@@ -653,6 +667,7 @@ export interface Vente {
   statut?: VenteStatut;
   total_paye?: number;
   created_at: string;
+  clients?: Client;
 }
 
 export interface CreateVenteInput {
@@ -687,6 +702,7 @@ export interface BonLivraison {
   created_by?: string;
   created_by_nom?: string;
   created_at: string;
+  clients?: Client;
 }
 
 export interface AchatFournisseur {
