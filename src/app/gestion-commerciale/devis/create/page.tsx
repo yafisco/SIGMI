@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/utils/errorHandler';
 import { generateDevisPdfWithCachet } from '@/lib/pdf/devisPdfGenerator';
 import { entiteService } from '@/lib/services/entiteService';
+import ClientSelector from '@/components/ClientSelector';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -338,17 +339,21 @@ function CreateDevisPageContent() {
                   </div>
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-2">Client *</label>
-                    <select
+                    <ClientSelector
                       value={formData.client_id}
-                      onChange={(e) => handleClientChange(e.target.value)}
-                      className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                      required
-                    >
-                      <option value="">Sélectionnez un client</option>
-                      {clients.map((c) => (
-                        <option key={c.id} value={c.id}>{c.nom}</option>
-                      ))}
-                    </select>
+                      onChange={handleClientChange}
+                      placeholder="Rechercher un client..."
+                      allowCreate={true}
+                      onCreateClient={async (nom) => {
+                        const { data, error } = await supabase.from('clients').insert({
+                          nom,
+                          statut: 'client',
+                          poles: [formData.pole],
+                        }).select().single();
+                        if (error) throw error;
+                        handleClientChange(data.id);
+                      }}
+                    />
                   </div>
                 </div>
 
