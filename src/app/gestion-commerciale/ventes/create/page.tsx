@@ -196,10 +196,23 @@ export default function CreateVentePage() {
 
       // Insérer les lignes
       for (const ligne of lignes) {
+        let designation = ligne.designation_prestation || null;
+        let reference = null;
+
+        // Pour les produits, copier la référence et la désignation du produit
+        if (ligne.type === 'produit' && ligne.produit_id) {
+          const produit = produits.find(p => p.id === ligne.produit_id);
+          if (produit) {
+            designation = produit.designation;
+            reference = produit.reference;
+          }
+        }
+
         const { error: lignesError } = await supabase.from('lignes_vente').insert({
           vente_id: vente.id,
           produit_id: ligne.produit_id || null,
-          designation: ligne.designation_prestation || null,
+          designation,
+          reference,
           quantite: ligne.quantite,
           prix_unitaire: ligne.prix_unitaire,
           type_ligne: ligne.type,
