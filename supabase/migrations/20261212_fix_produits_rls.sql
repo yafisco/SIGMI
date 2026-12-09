@@ -13,13 +13,6 @@ DROP POLICY IF EXISTS "produits_creation" ON public.produits;
 CREATE POLICY "produits_creation"
   ON public.produits FOR INSERT
   TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
-      AND profiles.role IN ('admin', 'direction_generale', 'commercial', 'back_office', 'responsable_pole')
-    )
-  )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM profiles
