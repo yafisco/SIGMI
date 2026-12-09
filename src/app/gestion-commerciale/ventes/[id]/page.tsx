@@ -35,6 +35,7 @@ interface Vente {
   client_nom?: string;
   total: number;
   mode_paiement: string;
+  clients?: { nom: string };
 }
 
 export default function VenteDetailPage() {
