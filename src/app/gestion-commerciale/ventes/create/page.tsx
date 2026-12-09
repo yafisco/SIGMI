@@ -6,6 +6,7 @@ import { ArrowLeft, Plus, Trash2, Package, FileText, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
 import PoleSelector from '@/components/PoleSelector';
+import ClientSelector from '@/components/ClientSelector';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { errorMessage } from '@/lib/utils/errorHandler';
@@ -312,16 +313,21 @@ export default function CreateVentePage() {
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
                   Client *
                 </label>
-                <select
+                <ClientSelector
                   value={selectedClient}
-                  onChange={(e) => setSelectedClient(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
-                >
-                  <option value="">Sélectionnez un client</option>
-                  {clients.map((c) => (
-                    <option key={c.id} value={c.id}>{c.nom}</option>
-                  ))}
-                </select>
+                  onChange={setSelectedClient}
+                  placeholder="Rechercher un client..."
+                  allowCreate={true}
+                  onCreateClient={async (nom) => {
+                    const { data, error } = await supabase.from('clients').insert({
+                      nom,
+                      statut: 'client',
+                      poles: [selectedPole as Pole],
+                    }).select().single();
+                    if (error) throw error;
+                    setSelectedClient(data.id);
+                  }}
+                />
               </div>
 
               {/* Pôle */}
