@@ -28,7 +28,7 @@ export default function DevisPage() {
 
   const filteredDevis = devis.filter(d =>
     d.numero.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (d.client_nom && d.client_nom.toLowerCase().includes(searchTerm.toLowerCase()))
+    (d.clients?.nom && d.clients.nom.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const getStatutBadge = (statut: string) => {
@@ -187,7 +187,7 @@ export default function DevisPage() {
                             {dev.numero}
                           </Link>
                         </td>
-                        <td className="px-6 py-4 text-sm text-slate-900">{dev.client_nom || '-'}</td>
+                        <td className="px-6 py-4 text-sm text-slate-900">{dev.clients?.nom || '-'}</td>
                         <td className="px-6 py-4 text-sm text-slate-600">{new Date(dev.date).toLocaleDateString('fr-FR')}</td>
                         <td className="px-6 py-4 text-sm text-slate-600">{dev.date_validite ? new Date(dev.date_validite).toLocaleDateString('fr-FR') : '-'}</td>
                         <td className="px-6 py-4 text-sm font-medium text-right text-slate-900">{dev.total_ht.toLocaleString('fr-FR')} FCFA</td>

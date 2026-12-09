@@ -29,7 +29,7 @@ export default function StocksPage() {
   }, []);
 
   const filteredMouvements = mouvements.filter(m =>
-    m.produit_nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    m.produits?.designation?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     m.type.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
@@ -172,7 +172,7 @@ export default function StocksPage() {
                       <td className="px-6 py-4 text-sm text-slate-600">
                         {new Date(mouvement.date).toLocaleDateString('fr-FR')}
                       </td>
-                      <td className="px-6 py-4 text-sm text-slate-900 font-medium">{mouvement.produit_nom || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-900 font-medium">{mouvement.produits?.designation || '-'}</td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${
                           mouvement.type === 'entree' ? 'bg-green-100 text-green-700' :

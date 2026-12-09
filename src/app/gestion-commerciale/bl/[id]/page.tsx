@@ -120,7 +120,7 @@ export default function BLDetailPage() {
       const blData = {
         numero: bl.numero || 'Brouillon',
         date_livraison: bl.date_livraison,
-        client_nom: bl.client_nom || 'Client',
+        client_nom: bl.clients?.nom || 'Client',
         adresse_livraison: bl.adresse_livraison,
         contact_livraison: bl.contact_livraison,
         facture_numero: bl.facture_numero,
@@ -139,7 +139,7 @@ export default function BLDetailPage() {
       };
 
       const doc = await generateBLPDF(blData);
-      const clientName = bl.client_nom?.replace(/[^a-zA-Z0-9]/g, '_') || 'Client';
+      const clientName = bl.clients?.nom?.replace(/[^a-zA-Z0-9]/g, '_') || 'Client';
       doc.save(`BL_${bl.numero || 'Brouillon'}_${clientName}.pdf`);
 
       await Swal.fire({
@@ -400,7 +400,7 @@ export default function BLDetailPage() {
           <div className="p-6 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-slate-900">{bl.numero || 'Brouillon'}</h1>
-              <p className="text-slate-600 mt-1">BL pour {bl.client_nom || 'Client inconnu'}</p>
+              <p className="text-slate-600 mt-1">BL pour {bl.clients?.nom || 'Client inconnu'}</p>
             </div>
             <div className="flex gap-2">
               <Link href={`/gestion-commerciale/bl/${bl.id}/edit`}>

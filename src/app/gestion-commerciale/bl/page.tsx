@@ -53,7 +53,7 @@ export default function BLPage() {
 
   const filteredBLs = bls.filter(bl => {
     const matchesSearch = bl.numero.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (bl.client_nom && bl.client_nom.toLowerCase().includes(searchTerm.toLowerCase()));
+      (bl.clients?.nom && bl.clients.nom.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesStatut = filterStatut === 'all' || bl.statut === filterStatut;
     return matchesSearch && matchesStatut;
   });
@@ -239,7 +239,7 @@ export default function BLPage() {
                     </motion.div>
                     <div className="flex-1">
                       <h3 className="text-lg font-bold text-slate-900 mb-1">{bl.numero}</h3>
-                      <p className="text-sm text-slate-600">{bl.client_nom || 'Client inconnu'}</p>
+                      <p className="text-sm text-slate-600">{bl.clients?.nom || 'Client inconnu'}</p>
                     </div>
                     <span className={`inline-flex px-3 py-1 text-xs font-medium rounded-full ${color}`}>
                       {label}

@@ -81,7 +81,7 @@ export default function DevisDetailPage() {
       numero: devis.numero,
       date: devis.date,
       date_validite: devis.date_validite,
-      client_nom: devis.clients?.nom || devis.client_nom,
+      client_nom: devis.clients?.nom,
       client_adresse: devis.clients?.adresse,
       client_telephone: devis.clients?.telephone,
       client_email: devis.clients?.email,
@@ -340,7 +340,7 @@ export default function DevisDetailPage() {
           <div className="p-6 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-slate-900">{devis.numero}</h1>
-              <p className="text-slate-600 mt-1">Devis pour {devis.client_nom || 'Client inconnu'}</p>
+              <p className="text-slate-600 mt-1">Devis pour {devis.clients?.nom || 'Client inconnu'}</p>
             </div>
             <div className="flex gap-2">
               {devis.statut === 'accepté' && (

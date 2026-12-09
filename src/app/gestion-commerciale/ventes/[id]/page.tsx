@@ -99,8 +99,8 @@ export default function VenteDetailPage() {
 
       doc.setFont('helvetica', 'normal');
       doc.setTextColor(60, 60, 60);
-      if (vente.client_nom) {
-        doc.text(vente.client_nom, clientX, yPos);
+      if (vente.clients?.nom) {
+        doc.text(vente.clients.nom, clientX, yPos);
         yPos += 5;
       }
 

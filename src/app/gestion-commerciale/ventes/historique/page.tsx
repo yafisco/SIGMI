@@ -30,10 +30,10 @@ export default function VentesHistoriquePage() {
 
   const filteredVentes = ventes.filter(v => {
     const matchesSearch = v.numero.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (v.client_nom && v.client_nom.toLowerCase().includes(searchTerm.toLowerCase()));
-    
+      (v.clients?.nom && v.clients.nom.toLowerCase().includes(searchTerm.toLowerCase()));
+
     const matchesPole = selectedPole === 'all' || v.pole === selectedPole;
-    
+
     return matchesSearch && matchesPole;
   });
 
@@ -291,7 +291,7 @@ export default function VentesHistoriquePage() {
                           {vente.numero}
                         </Link>
                       </td>
-                      <td className="px-6 py-4 text-sm text-slate-900">{vente.client_nom || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-900">{vente.clients?.nom || '-'}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{new Date(vente.date).toLocaleDateString('fr-FR')}</td>
                       <td className="px-6 py-4 text-sm text-slate-600 capitalize">{vente.mode_paiement}</td>
                       <td className="px-6 py-4 text-sm font-medium text-right text-slate-900">
