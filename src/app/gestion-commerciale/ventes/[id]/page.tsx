@@ -121,8 +121,8 @@ export default function VenteDetailPage() {
       // Tableau des lignes
       const tableData = lignes.map((ligne, index) => [
         (index + 1).toString(),
-        ligne.produits?.reference || 'N/A',
-        ligne.produits?.designation || 'N/A',
+        ligne.reference || ligne.produits?.reference || 'N/A',
+        ligne.designation || ligne.produits?.designation || 'N/A',
         ligne.quantite.toString(),
         formatMontant(ligne.prix_unitaire),
         formatMontant(ligne.quantite * ligne.prix_unitaire),
