@@ -22,6 +22,7 @@ function CreateProduitPageContent() {
     fournisseur_id: '',
     pole: '',
     stock_minimum: '0',
+    stock_initial: '0',
     image_url: '',
   });
   const [loading, setLoading] = useState(false);
@@ -101,7 +102,8 @@ function CreateProduitPageContent() {
     setError('');
 
     try {
-      const { error } = await supabase.from('produits').insert({
+      const stockInitial = parseInt(formData.stock_initial) || 0;
+      const { data: produit, error } = await supabase.from('produits').insert({
         reference: formData.reference,
         designation: formData.designation,
         description: formData.description,
@@ -112,7 +114,20 @@ function CreateProduitPageContent() {
         stock_minimum: parseInt(formData.stock_minimum),
         image_url: formData.image_url || null,
         actif: true,
-      });
+      }).select().single();
+
+      if (error) throw error;
+
+      // Mouvement d'entrée automatique si stock initial > 0
+      if (stockInitial > 0) {
+        await supabase.from('mouvements_stock').insert({
+          produit_id: produit.id,
+          type: 'entree',
+          quantite: stockInitial,
+          source: 'ajustement',
+          notes: 'Stock initial',
+        });
+      }
 
       if (error) throw error;
       router.push(getBackLink());
@@ -278,6 +293,21 @@ function CreateProduitPageContent() {
                       onChange={(e) => setFormData({ ...formData, unite_mesure: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] transition-all hover:border-slate-300 text-slate-900 bg-white"
                       placeholder="unité"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2 flex items-center gap-2">
+                      <Package className="w-4 h-4 text-[#1D4ED8]" />
+                      Quantité initiale
+                    </label>
+                    <input
+                      type="number"
+                      value={formData.stock_initial}
+                      onChange={(e) => setFormData({ ...formData, stock_initial: e.target.value })}
+                      className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] transition-all hover:border-slate-300 text-slate-900 bg-white"
+                      placeholder="0"
+                      min="0"
                     />
                   </div>
                 </div>
