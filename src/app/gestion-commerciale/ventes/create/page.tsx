@@ -220,15 +220,10 @@ export default function CreateVentePage() {
           type_ligne: ligne.type,
         });
         if (lignesError) throw lignesError;
-
-        // Mettre à jour le stock pour les produits
-        if (ligne.type === 'produit' && ligne.produit_id) {
-          const { data: currentStock } = await supabase.from('produits').select('stock_actuel').eq('id', ligne.produit_id).single();
-          const newStock = (currentStock?.stock_actuel || 0) - ligne.quantite;
-          const { error: stockError } = await supabase.from('produits').update({ stock_actuel: newStock }).eq('id', ligne.produit_id);
-          if (stockError) throw stockError;
-        }
       }
+
+      // Générer les mouvements de sortie de stock pour les produits
+      await supabase.rpc('creer_mouvements_sortie_facture', { p_facture_id: vente.id });
 
       await Swal.fire({
         title: 'Succès !',
