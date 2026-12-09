@@ -20,6 +20,8 @@ interface LigneVente {
   produit_id: string;
   quantite: number;
   prix_unitaire: number;
+  reference?: string;
+  designation?: string;
   produits?: {
     designation: string;
     reference: string;
