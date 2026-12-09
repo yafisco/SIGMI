@@ -376,7 +376,7 @@ export default function ProduitsPage() {
                     <td className="px-6 py-4 text-sm text-slate-900 font-medium">{produit.reference}</td>
                     <td className="px-6 py-4 text-sm text-slate-900">{produit.designation}</td>
                     <td className="px-6 py-4 text-sm font-medium text-slate-900">{formatPrice(produit.prix_unitaire)}</td>
-                    <td className="px-6 py-4 text-sm text-slate-600">{produit.fournisseur_nom || '-'}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{produit.fournisseurs?.raison_sociale || '-'}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{produit.pole || '-'}</td>
                     <td className="px-6 py-4 text-center">
                       <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${

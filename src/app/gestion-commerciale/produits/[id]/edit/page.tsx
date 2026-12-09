@@ -35,7 +35,7 @@ function EditProduitPageContent() {
   useEffect(() => {
     async function fetchProduit() {
       try {
-        const { data, error } = await supabase.from('produits').select('*').eq('id', id).single();
+        const { data, error } = await supabase.from('produits').select('*, fournisseurs(raison_sociale)').eq('id', id).single();
         if (error) {
           if (error.code === 'PGRST116') {
             setNotFound(true);
