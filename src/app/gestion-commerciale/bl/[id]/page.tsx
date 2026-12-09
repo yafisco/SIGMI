@@ -39,7 +39,6 @@ interface BL {
   adresse_livraison?: string;
   contact_livraison?: string;
   clients?: { nom: string };
-}
   facture_id?: string;
   facture_numero?: string;
   devis_id?: string;

@@ -29,7 +29,6 @@ interface BL {
   notes_internes?: string;
   bl_signe_url?: string;
   clients?: { nom: string };
-}
   signe_par?: string;
   date_signature?: string;
   created_at: string;
