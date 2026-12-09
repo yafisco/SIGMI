@@ -30,7 +30,7 @@ export default function CreateVentePage() {
   const router = useRouter();
   const { user } = useAuth();
   const [clients, setClients] = useState<{ id: string; nom: string }[]>([]);
-  const [produits, setProduits] = useState<{ id: string; designation: string; prix_fcfa?: number; stock_actuel?: number }[]>([]);
+  const [produits, setProduits] = useState<{ id: string; designation: string; reference?: string; prix_fcfa?: number; stock_actuel?: number }[]>([]);
   const [entites, setEntites] = useState<EntiteEmettrice[]>([]);
   const [selectedClient, setSelectedClient] = useState('');
   const [selectedEntite, setSelectedEntite] = useState('');
@@ -52,7 +52,7 @@ export default function CreateVentePage() {
     async function fetchData() {
       const [clientsData, produitsData, entitesData] = await Promise.all([
         supabase.from('clients').select('id, nom').eq('statut', 'client').order('nom'),
-        supabase.from('produits').select('id, designation, prix_fcfa, stock_actuel, actif').order('designation'),
+        supabase.from('produits').select('id, designation, reference, prix_fcfa, stock_actuel, actif').order('designation'),
         entiteService.getAll(),
       ]);
       setClients(clientsData.data || []);
