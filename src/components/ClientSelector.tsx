@@ -33,7 +33,7 @@ export default function ClientSelector({
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [showCreateOption, setShowCreateOption] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const debounceRef = useRef<NodeJS.Timeout>();
+  const debounceRef = useRef<NodeJS.Timeout | null>(null);
 
   // Charger le client sélectionné
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function ClientSelector({
         clearTimeout(debounceRef.current);
       }
     };
-  }, [searchTerm]);
+  }, [searchTerm, allowCreate]);
 
   const loadClient = async (clientId: string) => {
     const { data } = await supabase
