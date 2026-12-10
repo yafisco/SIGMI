@@ -11,19 +11,16 @@ const supabase = createClient(
 async function loadImageFromBucket(imageName: string): Promise<string | null> {
   try {
     const path = `pdf/${imageName}.png`;
-    console.log(`Tentative chargement: ${path}`);
-
     const { data: imageData, error: imageError } = await supabase
       .storage
       .from('templates')
       .download(path);
 
     if (imageError) {
-      console.error(`Erreur chargement ${path}:`, imageError);
+      console.warn(`Image ${path} non trouvée`);
       return null;
     }
 
-    console.log(`Image ${path} chargée avec succès, taille: ${imageData.size}`);
     const arrayBuffer = await imageData.arrayBuffer();
     const base64 = Buffer.from(arrayBuffer).toString('base64');
     return `data:image/png;base64,${base64}`;
@@ -36,18 +33,6 @@ async function loadImageFromBucket(imageName: string): Promise<string | null> {
 export async function GET(request: NextRequest) {
   try {
     console.log('Début génération PDF prospects');
-
-    // Lister les fichiers dans le bucket pour debug
-    const { data: files, error: filesError } = await supabase
-      .storage
-      .from('templates')
-      .list('pdf');
-
-    if (filesError) {
-      console.error('Erreur liste fichiers:', filesError);
-    } else {
-      console.log('Fichiers dans templates/pdf:', files.map(f => f.name));
-    }
 
     // Charger les prospects
     const { data: prospects, error: prospectsError } = await supabase
@@ -71,7 +56,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Ajouter le template en fond de page
-    const templateImage = await loadImageFromBucket('template_vierge_paysage');
+    const templateImage = await loadImageFromBucket('template_paysage_groupmi');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 297, 210);
       console.log('Template ajouté');

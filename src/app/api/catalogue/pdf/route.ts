@@ -10,13 +10,14 @@ const supabase = createClient(
 
 async function loadImageFromBucket(imageName: string): Promise<string | null> {
   try {
+    const path = `pdf/${imageName}.png`;
     const { data: imageData, error: imageError } = await supabase
       .storage
       .from('templates')
-      .download(`pdf/${imageName}.png`);
+      .download(path);
 
     if (imageError) {
-      console.warn(`Image pdf/${imageName}.png non trouvée`);
+      console.warn(`Image ${path} non trouvée`);
       return null;
     }
 
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Ajouter le template en fond de page
-    const templateImage = await loadImageFromBucket('template_vierge_paysage');
+    const templateImage = await loadImageFromBucket('template_paysage_groupmi');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 297, 210);
       console.log('Template ajouté');
