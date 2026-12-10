@@ -28,6 +28,7 @@ async function loadImageFromBucket(imageName: string): Promise<string | null> {
 
     const arrayBuffer = await response.arrayBuffer();
     const base64 = Buffer.from(arrayBuffer).toString('base64');
+    console.log(`Image ${path} chargée avec succès, taille: ${arrayBuffer.byteLength}`);
     return `data:image/png;base64,${base64}`;
   } catch (error) {
     console.error('Erreur chargement image:', error);
@@ -37,7 +38,7 @@ async function loadImageFromBucket(imageName: string): Promise<string | null> {
 
 export async function GET(request: NextRequest) {
   try {
-    console.log('Début génération PDF prospects');
+    console.log('=== Début génération PDF prospects ===');
 
     // Charger les prospects
     const { data: prospects, error: prospectsError } = await supabase
@@ -64,9 +65,9 @@ export async function GET(request: NextRequest) {
     const templateImage = await loadImageFromBucket('template_vierge_paysage');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 297, 210);
-      console.log('Template ajouté');
+      console.log('Template template_vierge_paysage ajouté avec succès');
     } else {
-      console.log('Template non trouvé, utilisation fallback');
+      console.log('Template template_vierge_paysage non trouvé, utilisation fallback');
     }
 
     // Logo et en-tête GROUP MI (ajoutés au-dessus du template)
@@ -83,6 +84,8 @@ export async function GET(request: NextRequest) {
     doc.setFontSize(7);
     doc.setTextColor(80, 80, 80);
     doc.text('Ingénierie Informatique | Génie Civil & BTP | Transition Energétique | Trading International | Agro Business', 15, 25);
+
+    console.log('En-tête ajouté');
 
     // Date (positionnée selon le template)
     doc.setFontSize(10);
@@ -131,6 +134,8 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    console.log('Tableau ajouté');
+
     // Signature (positionnée selon le template)
     const finalY = (doc as any).lastAutoTable.finalY || 200;
     doc.setFontSize(10);
@@ -148,7 +153,7 @@ export async function GET(request: NextRequest) {
 
     // Retourner le PDF
     const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
-    console.log('PDF généré, taille:', pdfBuffer.length);
+    console.log('=== PDF généré avec succès, taille:', pdfBuffer.length, '===');
 
     return new NextResponse(pdfBuffer, {
       headers: {
@@ -157,7 +162,7 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Erreur génération PDF prospects:', error);
+    console.error('=== Erreur génération PDF prospects ===', error);
     return NextResponse.json({ error: 'Erreur génération PDF', details: String(error) }, { status: 500 });
   }
 }
