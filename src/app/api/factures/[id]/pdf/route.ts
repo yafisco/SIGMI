@@ -261,10 +261,3 @@ export async function GET(
     return NextResponse.json({ error: 'Erreur génération PDF' }, { status: 500 });
   }
 }
-
-function formatMontant(montant: number): string {
-  return new Intl.NumberFormat('fr-FR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(montant) + ' FCFA';
-}
