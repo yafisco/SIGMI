@@ -30,7 +30,7 @@ export default function StocksPage() {
 
   const filteredMouvements = mouvements.filter(m =>
     m.produit_nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    m.type.toLowerCase().includes(searchTerm.toLowerCase())
+    m.type_mouvement.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -111,7 +111,7 @@ export default function StocksPage() {
               <div>
                 <p className="text-sm text-slate-600">Entrées totales</p>
                 <p className="text-2xl font-bold text-slate-900">
-                  {mouvements.filter(m => m.type === 'entree').reduce((sum, m) => sum + m.quantite, 0)}
+                  {mouvements.filter(m => m.type_mouvement === 'entree').reduce((sum, m) => sum + m.quantite, 0)}
                 </p>
               </div>
             </div>
@@ -124,7 +124,7 @@ export default function StocksPage() {
               <div>
                 <p className="text-sm text-slate-600">Sorties totales</p>
                 <p className="text-2xl font-bold text-slate-900">
-                  {mouvements.filter(m => m.type === 'sortie').reduce((sum, m) => sum + m.quantite, 0)}
+                  {mouvements.filter(m => m.type_mouvement === 'sortie').reduce((sum, m) => sum + m.quantite, 0)}
                 </p>
               </div>
             </div>
@@ -175,17 +175,17 @@ export default function StocksPage() {
                       <td className="px-6 py-4 text-sm text-slate-900 font-medium">{mouvement.produit_nom || '-'}</td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${
-                          mouvement.type === 'entree' ? 'bg-green-100 text-green-700' :
-                          mouvement.type === 'sortie' ? 'bg-red-100 text-red-700' :
+                          mouvement.type_mouvement === 'entree' ? 'bg-green-100 text-green-700' :
+                          mouvement.type_mouvement === 'sortie' ? 'bg-red-100 text-red-700' :
                           'bg-blue-100 text-blue-700'
                         }`}>
-                          {mouvement.type === 'entree' ? 'Entrée' : mouvement.type === 'sortie' ? 'Sortie' : 'Ajustement'}
+                          {mouvement.type_mouvement === 'entree' ? 'Entrée' : mouvement.type_mouvement === 'sortie' ? 'Sortie' : 'Ajustement'}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-sm font-medium text-slate-900">{mouvement.quantite}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{mouvement.source}</td>
                       <td className="px-6 py-4 text-sm text-slate-600">{mouvement.responsable_nom || '-'}</td>
-                      <td className="px-6 py-4 text-sm text-slate-600">{mouvement.notes || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-slate-600">{mouvement.motif || '-'}</td>
                       <td className="px-6 py-4 text-center">
                         <div className="flex gap-2 justify-center">
                           <Link href={`/gestion-commerciale/stocks/${mouvement.id}`}>

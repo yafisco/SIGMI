@@ -13,10 +13,10 @@ export default function EditMouvementStockPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
     produit_id: '',
-    type: 'entree',
+    type_mouvement: 'entree',
     quantite: '',
     source: 'ajustement',
-    notes: '',
+    motif: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -33,10 +33,10 @@ export default function EditMouvementStockPage() {
       if (mouvementData.data) {
         setFormData({
           produit_id: mouvementData.data.produit_id,
-          type: mouvementData.data.type,
+          type_mouvement: mouvementData.data.type_mouvement,
           quantite: mouvementData.data.quantite.toString(),
           source: mouvementData.data.source,
-          notes: mouvementData.data.notes || '',
+          motif: mouvementData.data.motif || '',
         });
       }
 
