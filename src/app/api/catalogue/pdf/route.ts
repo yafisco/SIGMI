@@ -31,6 +31,8 @@ async function loadImageFromBucket(imageName: string): Promise<string | null> {
 
 export async function GET(request: NextRequest) {
   try {
+    console.log('Début génération PDF catalogue');
+
     // Charger les produits avec les fournisseurs
     const { data: produits, error: produitsError } = await supabase
       .from('produits')
@@ -38,10 +40,12 @@ export async function GET(request: NextRequest) {
       .eq('actif', true)
       .order('designation');
 
-    if (produitsError) throw produitsError;
+    if (produitsError) {
+      console.error('Erreur chargement produits:', produitsError);
+      throw produitsError;
+    }
 
-    // Charger l'image template depuis le bucket
-    const templateImage = await loadImageFromBucket('template_vierge_paysage');
+    console.log(`Produits chargés: ${produits?.length || 0}`);
 
     // Créer le PDF en format paysage
     const doc = new jsPDF({
@@ -53,23 +57,13 @@ export async function GET(request: NextRequest) {
     const margin = 15;
     let yPos = margin;
 
-    // Header avec template
+    // Ajouter le template en fond de page
+    const templateImage = await loadImageFromBucket('template_vierge_paysage');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 297, 210);
-      yPos = 60; // Ajuster la position selon le template
+      console.log('Template ajouté');
     } else {
-      // Fallback texte si pas d'image
-      doc.setFontSize(20);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(47, 59, 76);
-      doc.text('GROUP MI', margin, yPos);
-      yPos += 10;
-
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
-      doc.text('Catalogue Produits', margin, yPos);
-      yPos += 15;
+      console.log('Template non trouvé, utilisation fallback');
     }
 
     // Date
@@ -88,6 +82,8 @@ export async function GET(request: NextRequest) {
       produit.pole || 'N/A',
       formatMontant(produit.prix_unitaire),
     ]);
+
+    console.log(`Tableau généré: ${tableData.length} lignes`);
 
     autoTable(doc, {
       startY: yPos,
@@ -130,6 +126,8 @@ export async function GET(request: NextRequest) {
 
     // Retourner le PDF
     const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
+    console.log('PDF généré, taille:', pdfBuffer.length);
+
     return new NextResponse(pdfBuffer, {
       headers: {
         'Content-Type': 'application/pdf',
@@ -138,7 +136,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Erreur génération PDF catalogue:', error);
-    return NextResponse.json({ error: 'Erreur génération PDF' }, { status: 500 });
+    return NextResponse.json({ error: 'Erreur génération PDF', details: String(error) }, { status: 500 });
   }
 }
 

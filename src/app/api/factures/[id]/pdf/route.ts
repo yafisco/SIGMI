@@ -55,31 +55,15 @@ export async function GET(
 
     if (lignesError) throw lignesError;
 
-    // Charger l'image template depuis le bucket
-    const templateImage = await loadImageFromBucket('template_facture');
-
     // Créer le PDF
     const doc = new jsPDF();
     const margin = 15;
     let yPos = margin;
 
-    // Header avec template
+    // Ajouter le template en fond de page
+    const templateImage = await loadImageFromBucket('template_facture');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 210, 297);
-      yPos = 60; // Ajuster la position selon le template
-    } else {
-      // Fallback texte si pas d'image
-      doc.setFontSize(20);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(47, 59, 76);
-      doc.text('GROUP MI', margin, yPos);
-      yPos += 10;
-
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
-      doc.text('CRM Gestion Commerciale', margin, yPos);
-      yPos += 15;
     }
 
     // Titre centré
