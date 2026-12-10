@@ -13,10 +13,10 @@ async function loadImageFromBucket(imageName: string): Promise<string | null> {
     const { data: imageData, error: imageError } = await supabase
       .storage
       .from('templates')
-      .download(`PDF/${imageName}.png`);
+      .download(`pdf/${imageName}.png`);
 
     if (imageError) {
-      console.warn(`Image PDF/${imageName}.png non trouvée`);
+      console.warn(`Image pdf/${imageName}.png non trouvée`);
       return null;
     }
 
