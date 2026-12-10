@@ -225,7 +225,7 @@ export default function VenteDetailPage() {
                           {ligne.produits?.image_url ? (
                             <img
                               src={ligne.produits.image_url}
-                              alt={ligne.produits.designation}
+                              alt={ligne.designation || ligne.produits?.designation}
                               className="w-16 h-16 rounded-lg object-cover"
                             />
                           ) : (
@@ -235,10 +235,10 @@ export default function VenteDetailPage() {
                           )}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-900 font-medium">
-                          {ligne.produits?.reference || 'N/A'}
+                          {ligne.reference || ligne.produits?.reference || 'N/A'}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-900">
-                          {ligne.produits?.designation || 'N/A'}
+                          {ligne.designation || ligne.produits?.designation || 'N/A'}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-slate-600">{ligne.quantite}</td>
                         <td className="px-6 py-4 text-sm text-right text-slate-600">
