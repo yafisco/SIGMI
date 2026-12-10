@@ -10,16 +10,20 @@ const supabase = createClient(
 
 async function loadImageFromBucket(imageName: string): Promise<string | null> {
   try {
+    const path = `pdf/${imageName}.png`;
+    console.log(`Tentative chargement: ${path}`);
+
     const { data: imageData, error: imageError } = await supabase
       .storage
       .from('templates')
-      .download(`pdf/${imageName}.png`);
+      .download(path);
 
     if (imageError) {
-      console.warn(`Image pdf/${imageName}.png non trouvée`);
+      console.error(`Erreur chargement ${path}:`, imageError);
       return null;
     }
 
+    console.log(`Image ${path} chargée avec succès, taille: ${imageData.size}`);
     const arrayBuffer = await imageData.arrayBuffer();
     const base64 = Buffer.from(arrayBuffer).toString('base64');
     return `data:image/png;base64,${base64}`;
@@ -32,6 +36,18 @@ async function loadImageFromBucket(imageName: string): Promise<string | null> {
 export async function GET(request: NextRequest) {
   try {
     console.log('Début génération PDF prospects');
+
+    // Lister les fichiers dans le bucket pour debug
+    const { data: files, error: filesError } = await supabase
+      .storage
+      .from('templates')
+      .list('pdf');
+
+    if (filesError) {
+      console.error('Erreur liste fichiers:', filesError);
+    } else {
+      console.log('Fichiers dans templates/pdf:', files.map(f => f.name));
+    }
 
     // Charger les prospects
     const { data: prospects, error: prospectsError } = await supabase
