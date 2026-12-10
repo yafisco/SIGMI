@@ -21,7 +21,7 @@ export const PDF_TEMPLATES: Record<string, PDFTemplate> = {
     marges: { haut: 50, bas: 30, gauche: 20, droite: 20 },
   },
   paysage: {
-    path: 'pdf/template_paysage_groupmi.png',
+    path: 'pdf/template_vierge_paysage.png',
     orientation: 'landscape',
     marges: { haut: 42, bas: 25, gauche: 15, droite: 15 },
   },
@@ -31,7 +31,12 @@ export const PDF_TEMPLATES: Record<string, PDFTemplate> = {
     marges: { haut: 55, bas: 45, gauche: 18, droite: 18 },
   },
   facture_groupmi: {
-    path: 'pdf/fond_facture_groupmi.png',
+    path: 'pdf/template_facture.png',
+    orientation: 'portrait',
+    marges: { haut: 50, bas: 35, gauche: 15, droite: 15 },
+  },
+  agrement: {
+    path: 'pdf/template_agrement.png',
     orientation: 'portrait',
     marges: { haut: 50, bas: 35, gauche: 15, droite: 15 },
   },
