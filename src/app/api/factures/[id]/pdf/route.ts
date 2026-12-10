@@ -8,33 +8,23 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-async function loadTemplateFromBucket(templateName: string): Promise<{ html: string; css: string } | null> {
+async function loadImageFromBucket(imageName: string): Promise<string | null> {
   try {
-    const { data: htmlData, error: htmlError } = await supabase
+    const { data: imageData, error: imageError } = await supabase
       .storage
       .from('templates')
-      .download(`${templateName}.html`);
+      .download(`${imageName}.png`);
 
-    if (htmlError) {
-      console.warn(`Template ${templateName}.html non trouvé, utilisation du template par défaut`);
+    if (imageError) {
+      console.warn(`Image ${imageName}.png non trouvée`);
       return null;
     }
 
-    const htmlText = await htmlData.text();
-
-    const { data: cssData, error: cssError } = await supabase
-      .storage
-      .from('templates')
-      .download(`${templateName}.css`);
-
-    let cssText = '';
-    if (!cssError && cssData) {
-      cssText = await cssData.text();
-    }
-
-    return { html: htmlText, css: cssText };
+    const arrayBuffer = await imageData.arrayBuffer();
+    const base64 = Buffer.from(arrayBuffer).toString('base64');
+    return `data:image/png;base64,${base64}`;
   } catch (error) {
-    console.error('Erreur chargement template:', error);
+    console.error('Erreur chargement image:', error);
     return null;
   }
 }
@@ -65,26 +55,32 @@ export async function GET(
 
     if (lignesError) throw lignesError;
 
-    // Charger le template depuis le bucket
-    const template = await loadTemplateFromBucket('facture_template');
+    // Charger l'image template depuis le bucket
+    const templateImage = await loadImageFromBucket('template_facture');
 
     // Créer le PDF
     const doc = new jsPDF();
     const margin = 15;
     let yPos = margin;
 
-    // Header
-    doc.setFontSize(20);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(47, 59, 76);
-    doc.text('GROUP MI', margin, yPos);
-    yPos += 10;
+    // Header avec template
+    if (templateImage) {
+      doc.addImage(templateImage, 'PNG', 0, 0, 210, 297);
+      yPos = 60; // Ajuster la position selon le template
+    } else {
+      // Fallback texte si pas d'image
+      doc.setFontSize(20);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(47, 59, 76);
+      doc.text('GROUP MI', margin, yPos);
+      yPos += 10;
 
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 100, 100);
-    doc.text('CRM Gestion Commerciale', margin, yPos);
-    yPos += 15;
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 100, 100);
+      doc.text('CRM Gestion Commerciale', margin, yPos);
+      yPos += 15;
+    }
 
     // Titre centré
     doc.setFontSize(16);
