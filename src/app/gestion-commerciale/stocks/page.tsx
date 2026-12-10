@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { TrendingUp, Plus, Search, Filter, ArrowLeft, Package, ArrowDown, ArrowUp, Edit } from 'lucide-react';
+import { TrendingUp, Plus, Search, Filter, ArrowLeft, Package, ArrowDown, ArrowUp, Edit, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
 import Link from 'next/link';
@@ -18,10 +18,17 @@ export default function StocksPage() {
   useEffect(() => {
     async function fetchData() {
       const [mouvData, prodData] = await Promise.all([
-        supabase.from('mouvements_stock').select('*, produits(designation)').order('date', { ascending: false }),
+        supabase.from('mouvements_stock').select('*').order('date', { ascending: false }),
         supabase.from('produits').select('*').order('designation'),
       ]);
-      setMouvements(mouvData.data || []);
+
+      // Mapper les mouvements avec le nom du produit
+      const mouvementsWithNom = (mouvData.data || []).map(m => ({
+        ...m,
+        produit_nom: prodData.data?.find(p => p.id === m.produit_id)?.designation || '-'
+      }));
+
+      setMouvements(mouvementsWithNom);
       setProduits(prodData.data || []);
       setLoading(false);
     }
@@ -32,6 +39,33 @@ export default function StocksPage() {
     m.produit_nom?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     m.type.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const handleDelete = async (id: string, produitNom: string) => {
+    if (!confirm(`Supprimer le mouvement de stock pour "${produitNom}" ?`)) {
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from('mouvements_stock').delete().eq('id', id);
+      if (error) throw error;
+
+      // Recharger les données
+      const [mouvData, prodData] = await Promise.all([
+        supabase.from('mouvements_stock').select('*').order('date', { ascending: false }),
+        supabase.from('produits').select('*').order('designation'),
+      ]);
+
+      const mouvementsWithNom = (mouvData.data || []).map(m => ({
+        ...m,
+        produit_nom: prodData.data?.find(p => p.id === m.produit_id)?.designation || '-'
+      }));
+
+      setMouvements(mouvementsWithNom);
+    } catch (err) {
+      console.error('Erreur suppression mouvement:', err);
+      alert('Erreur lors de la suppression du mouvement');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
@@ -198,6 +232,14 @@ export default function StocksPage() {
                               <Edit className="w-4 h-4" />
                             </Button>
                           </Link>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => handleDelete(mouvement.id, mouvement.produit_nom || '')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
                         </div>
                       </td>
                     </motion.tr>
