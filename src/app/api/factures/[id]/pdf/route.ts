@@ -160,7 +160,7 @@ export async function GET(
       headStyles: { fillColor: 255, textColor: 0, fontStyle: 'bold', halign: 'center', minCellHeight: 14.8 },
       footStyles: { fillColor: 255, textColor: 0, minCellHeight: 9 },
       bodyStyles: { fillColor: 255 },
-      columnStyles: Object.fromEntries(COLS.map((c, i) => [i, { cellWidth: c.w, halign: c.align }])),
+      columnStyles: Object.fromEntries(COLS.map((c, i) => [i, { cellWidth: c.w, halign: c.align as 'left' | 'center' | 'right' }])),
       willDrawPage: (data: { pageNumber: number }) => {
         if (data.pageNumber > 1 && templateImage) {
           doc.addImage(templateImage, 'PNG', 0, 0, PAGE.w, PAGE.h, 'fond', 'FAST');
