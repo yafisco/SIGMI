@@ -141,44 +141,6 @@ export async function GET(
       },
     });
 
-    // Tableau des lignes
-    const tableData = lignes.map((ligne, index) => [
-      (index + 1).toString(),
-      ligne.reference || 'N/A',
-      ligne.designation || 'N/A',
-      ligne.quantite.toString(),
-      formatMontant(ligne.prix_unitaire),
-      formatMontant(ligne.quantite * ligne.prix_unitaire),
-    ]);
-
-    autoTable(doc, {
-      startY: yPos,
-      head: [['#', 'Réf.', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
-      body: tableData,
-      foot: [
-        ['', '', '', '', 'Total', formatMontant(vente.total)],
-      ],
-      theme: 'grid',
-      styles: {
-        fontSize: 9,
-        cellPadding: 3,
-        valign: 'middle',
-        lineColor: [184, 194, 207],
-        lineWidth: 0.5,
-        overflow: 'linebreak',
-      },
-      headStyles: {
-        fillColor: [47, 59, 76],
-        textColor: [255, 255, 255],
-        fontStyle: 'bold',
-      },
-      footStyles: {
-        fillColor: [241, 245, 249],
-        textColor: [47, 59, 76],
-        fontStyle: 'bold',
-      },
-    });
-
     // Signature (positionnée selon le template)
     const finalY = (doc as any).lastAutoTable.finalY || 200;
     doc.setFontSize(10);
