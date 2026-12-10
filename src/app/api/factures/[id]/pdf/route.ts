@@ -8,6 +8,37 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+async function loadTemplateFromBucket(templateName: string): Promise<{ html: string; css: string } | null> {
+  try {
+    const { data: htmlData, error: htmlError } = await supabase
+      .storage
+      .from('templates')
+      .download(`${templateName}.html`);
+
+    if (htmlError) {
+      console.warn(`Template ${templateName}.html non trouvé, utilisation du template par défaut`);
+      return null;
+    }
+
+    const htmlText = await htmlData.text();
+
+    const { data: cssData, error: cssError } = await supabase
+      .storage
+      .from('templates')
+      .download(`${templateName}.css`);
+
+    let cssText = '';
+    if (!cssError && cssData) {
+      cssText = await cssData.text();
+    }
+
+    return { html: htmlText, css: cssText };
+  } catch (error) {
+    console.error('Erreur chargement template:', error);
+    return null;
+  }
+}
+
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -33,6 +64,9 @@ export async function GET(
       .eq('vente_id', id);
 
     if (lignesError) throw lignesError;
+
+    // Charger le template depuis le bucket
+    const template = await loadTemplateFromBucket('facture_template');
 
     // Créer le PDF
     const doc = new jsPDF();

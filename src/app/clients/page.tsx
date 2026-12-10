@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Building2, Search, Plus, MapPin, Mail, Phone, Calendar, TrendingUp, Trash2, Star } from 'lucide-react';
+import { Building2, Search, Plus, MapPin, Mail, Phone, Calendar, TrendingUp, Trash2, Star, Download } from 'lucide-react';
 import { Client } from '@/types';
 import Link from 'next/link';
 import { useClients, useDeleteClient } from '@/lib/api/useClients';
@@ -32,6 +32,40 @@ function ClientsPageContent() {
   const [filterStatut, setFilterStatut] = useState<string>('all');
   const [filterPole, setFilterPole] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
+
+  const handleExportProspectsPDF = async () => {
+    try {
+      const response = await fetch('/api/prospects/pdf');
+      if (!response.ok) throw new Error('Erreur génération PDF');
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'prospects.pdf';
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      await Swal.fire({
+        title: 'Succès',
+        text: 'PDF des prospects généré avec succès',
+        icon: 'success',
+        confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+    } catch (error) {
+      console.error('Erreur export PDF:', error);
+      await Swal.fire({
+        title: 'Erreur',
+        text: 'Erreur lors de la génération du PDF',
+        icon: 'error',
+        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+        customClass: SWEETALERT_CONFIG.customClass,
+      });
+    }
+  };
 
   // Realtime pour synchroniser les stats
   useEffect(() => {
@@ -148,6 +182,16 @@ function ClientsPageContent() {
         description="Gérez votre portefeuille de clients"
         actionHref="/clients/create"
         actionLabel="Nouveau client"
+        extraAction={
+          <Button
+            onClick={handleExportProspectsPDF}
+            variant="outline"
+            className="flex items-center gap-2 bg-white/10 border-white/30 text-white hover:bg-white/20 hover:border-white/50"
+          >
+            <Download className="w-4 h-4" />
+            Exporter prospects (PDF)
+          </Button>
+        }
       />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
