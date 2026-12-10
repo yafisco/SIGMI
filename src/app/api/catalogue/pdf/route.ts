@@ -54,9 +54,6 @@ export async function GET(request: NextRequest) {
       format: 'a4'
     });
 
-    const margin = 15;
-    let yPos = margin;
-
     // Ajouter le template en fond de page
     const templateImage = await loadImageFromBucket('template_vierge_paysage');
     if (templateImage) {
@@ -66,14 +63,28 @@ export async function GET(request: NextRequest) {
       console.log('Template non trouvé, utilisation fallback');
     }
 
-    // Date
+    // Logo et en-tête GROUP MI (ajoutés au-dessus du template)
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(47, 59, 76);
+    doc.text('GROUP MI', 15, 15);
+
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 100, 100);
+    doc.text('Diversifier, innover, impacter', 15, 20);
+
+    doc.setFontSize(7);
+    doc.setTextColor(80, 80, 80);
+    doc.text('Ingénierie Informatique | Génie Civil & BTP | Transition Energétique | Trading International | Agro Business', 15, 25);
+
+    // Date (positionnée selon le template)
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(60, 60, 60);
-    doc.text(`Date : ${new Date().toLocaleDateString('fr-FR')}`, margin, yPos);
-    yPos += 10;
+    doc.setTextColor(0, 0, 0);
+    doc.text('Fait à Thiès le ' + new Date().toLocaleDateString('fr-FR'), 200, 50);
 
-    // Tableau des produits
+    // Tableau des produits (positionné selon le template)
     const tableData = produits.map((produit, index) => [
       (index + 1).toString(),
       produit.reference || 'N/A',
@@ -86,22 +97,23 @@ export async function GET(request: NextRequest) {
     console.log(`Tableau généré: ${tableData.length} lignes`);
 
     autoTable(doc, {
-      startY: yPos,
+      startY: 70,
       head: [['#', 'Réf.', 'Désignation', 'Fournisseur', 'Pôle', 'Prix Unitaire']],
       body: tableData,
-      theme: 'grid',
+      theme: 'plain',
       styles: {
         fontSize: 9,
-        cellPadding: 3,
+        cellPadding: 2,
         valign: 'middle',
-        lineColor: [184, 194, 207],
-        lineWidth: 0.5,
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
         overflow: 'linebreak',
       },
       headStyles: {
-        fillColor: [47, 59, 76],
-        textColor: [255, 255, 255],
+        fillColor: [255, 255, 255],
+        textColor: [0, 0, 0],
         fontStyle: 'bold',
+        halign: 'center',
       },
       columnStyles: {
         0: { halign: 'center', cellWidth: 10 },
@@ -113,16 +125,20 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // Footer
-    const finalY = (doc as any).lastAutoTable.finalY || yPos;
-    doc.setFontSize(8);
+    // Signature (positionnée selon le template)
+    const finalY = (doc as any).lastAutoTable.finalY || 200;
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      'GROUP MI - CRM Gestion Commerciale',
-      margin,
-      doc.internal.pageSize.getHeight() - 15
-    );
+    doc.setTextColor(0, 0, 0);
+    doc.text('Le Directeur Général', 200, finalY + 20);
+
+    // Footer avec informations de contact
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(80, 80, 80);
+    doc.text('Holding GROUP MI, Dixième RIAOM, Derrière la Manufacture, Thiès, Sénégal', 15, 200);
+    doc.text('RC: SN DKR 2026 -B - 16607 | NINEA: 013042817 2V2', 15, 203);
+    doc.text('Tel: 77 450 20 32 | Email: info@madinainfotech.com', 15, 206);
 
     // Retourner le PDF
     const pdfBuffer = Buffer.from(doc.output('arraybuffer'));

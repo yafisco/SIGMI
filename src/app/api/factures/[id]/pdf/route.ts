@@ -66,27 +66,80 @@ export async function GET(
       doc.addImage(templateImage, 'PNG', 0, 0, 210, 297);
     }
 
-    // Titre centré
+    // Logo et en-tête GROUP MI (ajoutés au-dessus du template)
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(47, 59, 76);
-    const title = `FACTURE N° ${vente.numero}`;
-    const titleWidth = doc.getTextWidth(title);
-    doc.text(title, (doc.internal.pageSize.getWidth() - titleWidth) / 2, yPos);
-    yPos += 15;
+    doc.text('GROUP MI', margin, 15);
 
-    // Date
-    doc.setFontSize(10);
+    doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(60, 60, 60);
-    doc.text(`Date : ${new Date(vente.date).toLocaleDateString('fr-FR')}`, margin, yPos);
-    yPos += 10;
+    doc.setTextColor(100, 100, 100);
+    doc.text('Diversifier, innover, impacter', margin, 20);
 
-    // Client
+    doc.setFontSize(7);
+    doc.setTextColor(80, 80, 80);
+    doc.text('Ingénierie Informatique | Génie Civil & BTP | Transition Energétique | Trading International | Agro Business', margin, 25);
+
+    // Positionner les données selon le template
+    // Numéro de facture (case prévue dans le template)
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text(vente.numero, 140, 40);
+
+    // Client (case prévue dans le template)
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'normal');
     if (vente.clients) {
-      doc.text(`Client : ${vente.clients.nom}`, margin, yPos);
-      yPos += 10;
+      doc.text(vente.clients.nom, 35, 55);
     }
+
+    // Date (case prévue dans le template)
+    doc.setFontSize(10);
+    doc.text(new Date(vente.date).toLocaleDateString('fr-FR'), 140, 50);
+
+    // Tableau des lignes (positionné selon le template)
+    const tableData = lignes.map((ligne, index) => [
+      (index + 1).toString(),
+      ligne.reference || 'N/A',
+      ligne.designation || 'N/A',
+      ligne.quantite.toString(),
+      formatMontant(ligne.prix_unitaire),
+      formatMontant(ligne.quantite * ligne.prix_unitaire),
+    ]);
+
+    autoTable(doc, {
+      startY: 70,
+      head: [['N°', 'Désignation', 'Réf.', 'Quantité', 'Prix unitaire (F CFA)', 'Montant (F CFA)']],
+      body: tableData,
+      foot: [
+        ['', '', '', '', 'TOTAL GÉNÉRAL', formatMontant(vente.total)],
+      ],
+      theme: 'plain',
+      styles: {
+        fontSize: 9,
+        cellPadding: 2,
+        valign: 'middle',
+        lineColor: [0, 0, 0],
+        lineWidth: 0.1,
+        overflow: 'linebreak',
+      },
+      headStyles: {
+        fillColor: [255, 255, 255],
+        textColor: [0, 0, 0],
+        fontStyle: 'bold',
+        halign: 'center',
+      },
+      columnStyles: {
+        0: { halign: 'center', cellWidth: 10 },
+        1: { halign: 'left', cellWidth: 70 },
+        2: { halign: 'center', cellWidth: 20 },
+        3: { halign: 'center', cellWidth: 15 },
+        4: { halign: 'right', cellWidth: 35 },
+        5: { halign: 'right', cellWidth: 35 },
+      },
+    });
 
     // Tableau des lignes
     const tableData = lignes.map((ligne, index) => [
@@ -126,16 +179,21 @@ export async function GET(
       },
     });
 
-    // Footer
-    const finalY = (doc as any).lastAutoTable.finalY || yPos;
-    doc.setFontSize(8);
+    // Signature (positionnée selon le template)
+    const finalY = (doc as any).lastAutoTable.finalY || 200;
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(150, 150, 150);
-    doc.text(
-      'GROUP MI - CRM Gestion Commerciale',
-      margin,
-      doc.internal.pageSize.getHeight() - 15
-    );
+    doc.setTextColor(0, 0, 0);
+    doc.text('Fait à Thiès le ' + new Date(vente.date).toLocaleDateString('fr-FR'), 140, finalY + 20);
+    doc.text('Le Directeur Général', 140, finalY + 40);
+
+    // Footer avec informations de contact
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(80, 80, 80);
+    doc.text('Holding GROUP MI, Dixième RIAOM, Derrière la Manufacture, Thiès, Sénégal', margin, 285);
+    doc.text('RC: SN DKR 2026 -B - 16607 | NINEA: 013042817 2V2', margin, 288);
+    doc.text('Tel: 77 450 20 32 | Email: info@madinainfotech.com', margin, 291);
 
     // Retourner le PDF
     const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
