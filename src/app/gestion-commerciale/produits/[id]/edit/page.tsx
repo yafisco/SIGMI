@@ -33,21 +33,27 @@ function EditProduitPageContent() {
 
   useEffect(() => {
     async function fetchProduit() {
-      const { data } = await supabase.from('produits').select('*').eq('id', id).single();
+      console.log('Chargement produit ID:', id);
+      const { data, error } = await supabase.from('produits').select('*').eq('id', id).single();
+      console.log('Produit data:', data);
+      console.log('Produit error:', error);
       if (data) {
         setFormData({
-          reference: data.reference,
-          designation: data.designation,
+          reference: data.reference || '',
+          designation: data.designation || '',
           description: data.description || '',
-          prix_unitaire: data.prix_unitaire.toString(),
-          unite_mesure: data.unite_mesure,
+          prix_unitaire: data.prix_unitaire?.toString() || '',
+          unite_mesure: data.unite_mesure || 'unité',
           fournisseur_id: data.fournisseur_id || '',
           pole: data.pole || '',
-          stock_minimum: data.stock_minimum.toString(),
-          actif: data.actif,
+          stock_minimum: data.stock_minimum?.toString() || '0',
+          actif: data.actif ?? true,
           image_url: data.image_url || '',
         });
         setImagePreview(data.image_url || null);
+      } else if (error) {
+        console.error('Erreur chargement produit:', error);
+        setError('Erreur lors du chargement du produit');
       }
     }
     fetchProduit();
