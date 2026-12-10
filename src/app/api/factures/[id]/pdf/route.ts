@@ -62,7 +62,7 @@ export async function GET(
     let yPos = margin;
 
     // Ajouter le template en fond de page
-    const templateImage = await loadImageFromBucket('template_facture_groupmi');
+    const templateImage = await loadImageFromBucket('template_facture');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 210, 297);
     }

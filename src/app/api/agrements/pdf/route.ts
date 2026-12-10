@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
     const doc = new jsPDF();
 
     // Ajouter le template en fond de page
-    const templateImage = await loadImageFromBucket('template_agrement_groupmi');
+    const templateImage = await loadImageFromBucket('template_agrement');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 210, 297);
     } else {

@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Ajouter le template en fond de page
-    const templateImage = await loadImageFromBucket('template_paysage_groupmi');
+    const templateImage = await loadImageFromBucket('template_vierge_paysage');
     if (templateImage) {
       doc.addImage(templateImage, 'PNG', 0, 0, 297, 210);
       console.log('Template ajouté');
