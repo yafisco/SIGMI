@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { ajouterTitreListe, ajouterLigneInfo, getTableauStartY } from '@/lib/pdf/pdfLayoutListes';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
     // Charger les produits avec les fournisseurs
     const { data: produits, error: produitsError } = await supabase
       .from('produits')
-      .select('*, fournisseurs(raison_sociale), stock_actuel')
+      .select('*, fournisseurs(raison_sociale)')
       .eq('actif', true)
       .order('designation');
 
@@ -90,34 +91,27 @@ export async function GET(request: NextRequest) {
     doc.setTextColor(80, 80, 80);
     doc.text('Ingénierie Informatique | Génie Civil & BTP | Transition Energétique | Trading International | Agro Business', 15, 30);
 
-    // Titre du catalogue (après l'entête)
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    doc.text('CATALOGUE DES PRODUITS', 148.5, 45, { align: 'center' });
+    // Titre du catalogue (après l'entête, sous le trait bleu)
+    ajouterTitreListe(doc, 'CATALOGUE DES PRODUITS', 'paysage');
 
-    // Date (positionnée selon le template)
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(0, 0, 0);
-    doc.text('Fait à Thiès le ' + new Date().toLocaleDateString('fr-FR'), 260, 50);
+    // Date et total (positionnées selon le layout standard)
+    ajouterLigneInfo(doc, `Fait à Thiès le ${new Date().toLocaleDateString('fr-FR')} | Total: ${produits?.length || 0}`, 'paysage');
 
-    // Tableau des produits (positionné selon le template)
+    // Tableau des produits (positionné selon le layout standard)
     const tableData = produits.map((produit, index) => [
       (index + 1).toString(),
-      produit.reference || 'N/A',
-      produit.designation || 'N/A',
-      produit.fournisseurs?.raison_sociale || 'N/A',
-      produit.pole || 'N/A',
-      produit.stock_actuel?.toString() || '0',
+      produit.reference || '-',
+      produit.designation || '-',
+      produit.fournisseurs?.raison_sociale || '-',
+      produit.pole || '-',
       formatMontant(produit.prix_unitaire),
     ]);
 
     console.log(`Tableau généré: ${tableData.length} lignes`);
 
     autoTable(doc, {
-      startY: 60,
-      head: [['#', 'Réf.', 'Désignation', 'Fournisseur', 'Catégorie', 'Stock', 'Prix Unitaire']],
+      startY: getTableauStartY('paysage', true),
+      head: [['#', 'Réf.', 'Désignation', 'Fournisseur', 'Catégorie', 'Prix Unitaire']],
       body: tableData,
       theme: 'plain',
       styles: {
@@ -137,11 +131,10 @@ export async function GET(request: NextRequest) {
       columnStyles: {
         0: { halign: 'center', cellWidth: 8 },
         1: { halign: 'center', cellWidth: 18 },
-        2: { halign: 'left', cellWidth: 55 },
-        3: { halign: 'left', cellWidth: 35 },
-        4: { halign: 'left', cellWidth: 28 },
-        5: { halign: 'center', cellWidth: 15 },
-        6: { halign: 'right', cellWidth: 25 },
+        2: { halign: 'left', cellWidth: 60 },
+        3: { halign: 'left', cellWidth: 40 },
+        4: { halign: 'left', cellWidth: 35 },
+        5: { halign: 'right', cellWidth: 30 },
       },
     });
 

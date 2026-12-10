@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { ajouterTitreListe, ajouterLigneInfo, getTableauStartY } from '@/lib/pdf/pdfLayoutListes';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -40,10 +41,10 @@ export async function GET(request: NextRequest) {
   try {
     console.log('=== Début génération PDF prospects ===');
 
-    // Charger les prospects
+    // Charger les prospects avec tous les champs nécessaires
     const { data: prospects, error: prospectsError } = await supabase
       .from('clients')
-      .select('*')
+      .select('nom, email, telephone, ville, secteur_activite, interlocuteur, fonction')
       .eq('statut', 'prospect')
       .order('nom');
 
@@ -87,33 +88,29 @@ export async function GET(request: NextRequest) {
 
     console.log('En-tête ajouté');
 
-    // Titre de la liste (après l'entête)
-    doc.setFontSize(18);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    doc.text('LISTE DES PROSPECTS', 148.5, 45, { align: 'center' });
+    // Titre de la liste (après l'entête, sous le trait bleu)
+    ajouterTitreListe(doc, 'LISTE DES PROSPECTS', 'paysage');
 
-    // Date (positionnée selon le template)
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(0, 0, 0);
-    doc.text('Fait à Thiès le ' + new Date().toLocaleDateString('fr-FR'), 260, 50);
+    // Date et total (positionnées selon le layout standard)
+    ajouterLigneInfo(doc, `Fait à Thiès le ${new Date().toLocaleDateString('fr-FR')} | Total: ${prospects?.length || 0}`, 'paysage');
 
-    // Tableau des prospects (positionné selon le template)
+    // Tableau des prospects (positionné selon le layout standard)
     const tableData = prospects.map((prospect, index) => [
       (index + 1).toString(),
-      prospect.nom || 'N/A',
-      prospect.email || 'N/A',
-      prospect.telephone || 'N/A',
-      prospect.ville || 'N/A',
-      prospect.secteur || 'N/A',
+      prospect.nom || '-',
+      prospect.email || '-',
+      prospect.telephone || '-',
+      prospect.interlocuteur || '-',
+      prospect.fonction || '-',
+      prospect.ville || '-',
+      prospect.secteur_activite || '-',
     ]);
 
     console.log(`Tableau généré: ${tableData.length} lignes`);
 
     autoTable(doc, {
-      startY: 60,
-      head: [['#', 'Nom', 'Email', 'Téléphone', 'Ville', 'Secteur']],
+      startY: getTableauStartY('paysage', true),
+      head: [['#', 'Nom', 'Email', 'Téléphone', 'Interlocuteur', 'Fonction', 'Ville', 'Secteur']],
       body: tableData,
       theme: 'plain',
       styles: {
@@ -132,11 +129,13 @@ export async function GET(request: NextRequest) {
       },
       columnStyles: {
         0: { halign: 'center', cellWidth: 8 },
-        1: { halign: 'left', cellWidth: 55 },
-        2: { halign: 'left', cellWidth: 55 },
-        3: { halign: 'left', cellWidth: 35 },
-        4: { halign: 'left', cellWidth: 30 },
+        1: { halign: 'left', cellWidth: 45 },
+        2: { halign: 'left', cellWidth: 40 },
+        3: { halign: 'left', cellWidth: 30 },
+        4: { halign: 'left', cellWidth: 35 },
         5: { halign: 'left', cellWidth: 30 },
+        6: { halign: 'left', cellWidth: 25 },
+        7: { halign: 'left', cellWidth: 25 },
       },
     });
 
