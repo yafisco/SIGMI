@@ -22,6 +22,8 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
+  console.log('=== Début génération PDF facture ===');
+  console.log('ID facture:', id);
 
   try {
     // Charger la facture avec ses lignes et le client
@@ -35,8 +37,12 @@ export async function GET(
       .eq('id', id)
       .single();
 
+    console.log('venteError:', venteError);
+    console.log('vente:', vente);
+
     if (venteError || !vente) {
-      return NextResponse.json({ error: 'Facture non trouvée' }, { status: 404 });
+      console.error('Facture non trouvée, venteError:', venteError);
+      return NextResponse.json({ error: 'Facture non trouvée', details: venteError?.message }, { status: 404 });
     }
 
     // Mapper les données pour genererFacturePdf
@@ -61,10 +67,13 @@ export async function GET(
     };
 
     // Charger le fond et générer le PDF
+    console.log('Chargement du fond template_vierge...');
     const fond = await chargerFond('template_vierge');
+    console.log('Fond chargé, génération PDF...');
     const doc = genererFacturePdf(data, fond);
 
     const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
+    console.log('=== PDF généré avec succès ===');
     return new NextResponse(pdfBuffer, {
       headers: {
         'Content-Type': 'application/pdf',
@@ -72,7 +81,7 @@ export async function GET(
       },
     });
   } catch (error) {
-    console.error('Erreur génération PDF:', error);
-    return NextResponse.json({ error: 'Erreur génération PDF' }, { status: 500 });
+    console.error('=== Erreur génération PDF ===', error);
+    return NextResponse.json({ error: 'Erreur génération PDF', details: String(error) }, { status: 500 });
   }
 }
