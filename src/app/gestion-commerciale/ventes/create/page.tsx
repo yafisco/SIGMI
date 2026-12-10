@@ -206,6 +206,9 @@ export default function CreateVentePage() {
             designation = produit.designation;
             reference = produit.reference;
           }
+        } else if (ligne.type === 'prestation') {
+          // Pour les prestations, utiliser la désignation comme référence
+          reference = ligne.designation_prestation || null;
         }
 
         const { error: lignesError } = await supabase.from('lignes_vente').insert({
