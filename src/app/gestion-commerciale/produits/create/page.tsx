@@ -17,7 +17,7 @@ function CreateProduitPageContent() {
     reference: '',
     designation: '',
     description: '',
-    prix_fcfa: '',
+    prix_unitaire: '',
     unite_mesure: 'unité',
     fournisseur_id: '',
     pole: '',
@@ -105,7 +105,7 @@ function CreateProduitPageContent() {
         reference: formData.reference,
         designation: formData.designation,
         description: formData.description,
-        prix_fcfa: parseInt(formData.prix_fcfa),
+        prix_unitaire: parseFloat(formData.prix_unitaire),
         unite_mesure: formData.unite_mesure,
         fournisseur_id: formData.fournisseur_id || null,
         pole: formData.pole || null,
@@ -259,8 +259,8 @@ function CreateProduitPageContent() {
                     </label>
                     <input
                       type="number"
-                      value={formData.prix_fcfa}
-                      onChange={(e) => setFormData({ ...formData, prix_fcfa: e.target.value })}
+                      value={formData.prix_unitaire}
+                      onChange={(e) => setFormData({ ...formData, prix_unitaire: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-[#2563EB] transition-all hover:border-slate-300 text-slate-900 bg-white"
                       placeholder="50000"
                       required

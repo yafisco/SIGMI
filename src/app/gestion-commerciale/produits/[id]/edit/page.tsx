@@ -35,7 +35,7 @@ function EditProduitPageContent() {
     async function fetchProduit() {
       console.log('Chargement produit ID:', id);
       const { data, error } = await supabase.from('produits').select('*').eq('id', id).single();
-      console.log('Produit data:', data);
+      console.log('Produit data JSON:', JSON.stringify(data, null, 2));
       console.log('Produit error:', error);
       if (data) {
         setFormData({

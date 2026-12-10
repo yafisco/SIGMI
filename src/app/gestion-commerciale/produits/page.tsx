@@ -62,7 +62,7 @@ export default function ProduitsPage() {
       console.log('Début chargement produits...');
       try {
         const produitsData = await produitsService.getAll();
-        console.log('Produits chargés:', produitsData);
+        console.log('Produits chargés JSON:', JSON.stringify(produitsData, null, 2));
         setProduits(produitsData);
         
         const statsData = await produitsService.getStats();
