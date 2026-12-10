@@ -7,9 +7,7 @@ import { ArrowLeft, ShoppingCart, Edit, Receipt, Printer, Download, Package, Dol
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { createPDFWithTemplate, addCenteredTitle, addMetadata, addPagination, getStandardTableConfig, formatDate, formatMontant } from '@/lib/pdf/pdfLayout';
-import autoTable, { type HookData } from 'jspdf-autotable';
-import jsPDF from 'jspdf';
+
 import { paymentService } from '@/lib/services/paymentService';
 import PaymentModal from '@/components/PaymentModal';
 import Swal from 'sweetalert2';
@@ -81,102 +79,29 @@ export default function VenteDetailPage() {
     if (!vente) return;
 
     try {
-      // Charger le template depuis le bucket Supabase
-      const { doc, template } = await createPDFWithTemplate('facture_groupmi', {
-        title: `FACTURE N° ${vente.numero}`,
-        date: formatDate(vente.date),
-      });
+      // Appeler l'API route pour générer le PDF côté serveur
+      const response = await fetch(`/api/factures/${vente.id}/pdf`);
+      if (!response.ok) throw new Error('Erreur génération PDF');
 
-      const margin = template.marges.gauche;
-      const pageWidth = doc.internal.pageSize.getWidth();
-      let yPos = template.marges.haut;
-
-      // Client à droite
-      const clientX = pageWidth - margin - 70;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(47, 59, 76);
-      doc.text('CLIENT :', clientX, yPos);
-      yPos += 6;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(60, 60, 60);
-      if (vente.client_nom) {
-        doc.text(vente.client_nom, clientX, yPos);
-        yPos += 5;
-      }
-
-      // Réinitialiser Y pour titre et infos facture
-      yPos = template.marges.haut + 10;
-
-      // Titre centré - toujours FACTURE
-      addCenteredTitle(doc, `FACTURE N° ${vente.numero}`, yPos, 16);
-      yPos += 15;
-
-      // Date
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(60, 60, 60);
-      doc.text(`Date : ${new Date(vente.date).toLocaleDateString('fr-FR')}`, margin, yPos);
-      yPos += 10;
-
-      // Tableau des lignes
-      const tableData = lignes.map((ligne, index) => [
-        (index + 1).toString(),
-        ligne.reference || ligne.produits?.reference || 'N/A',
-        ligne.designation || ligne.produits?.designation || 'N/A',
-        ligne.quantite.toString(),
-        formatMontant(ligne.prix_unitaire),
-        formatMontant(ligne.quantite * ligne.prix_unitaire),
-      ]);
-
-      autoTable(doc, {
-        startY: yPos,
-        head: [['#', 'Réf.', 'Désignation', 'Quantité', 'P.U. HT', 'Total HT']],
-        body: tableData,
-        foot: [
-          ['', '', '', '', 'Total', formatMontant(vente.total)],
-        ],
-        theme: 'grid' as const,
-        styles: {
-          fontSize: 9,
-          cellPadding: 3,
-          valign: 'middle',
-          lineColor: [184, 194, 207],
-          lineWidth: 0.5,
-          overflow: 'linebreak' as const,
-        },
-        headStyles: {
-          fillColor: [47, 59, 76],
-          textColor: [255, 255, 255],
-          fontStyle: 'bold',
-        },
-        columnStyles: {
-          0: { halign: 'center', cellWidth: 10 },
-          1: { halign: 'center', cellWidth: 15 },
-          2: { halign: 'left', cellWidth: 60 },
-          3: { halign: 'center', cellWidth: 20 },
-          4: { halign: 'right', cellWidth: 30 },
-          5: { halign: 'right', cellWidth: 30 },
-        },
-        margin: { left: margin, right: margin },
-        didDrawPage: (data: HookData) => {
-          const totalPages = data.doc.internal.getNumberOfPages();
-          const currentPage = data.doc.internal.getCurrentPageInfo().pageNumber;
-          addPagination(data.doc, currentPage, totalPages, template);
-        },
-      });
-
-      doc.save(`Facture_${vente.numero}.pdf`);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `facture-${vente.numero}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
       await Swal.fire({
-        title: 'Succès !',
-        text: 'Le PDF a été généré',
+        title: 'Succès',
+        text: 'PDF généré avec succès',
         icon: 'success',
         confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
       });
     } catch (error) {
+      console.error('Erreur export PDF:', error);
       await Swal.fire({
         title: 'Erreur',
         text: 'Erreur lors de la génération du PDF',
