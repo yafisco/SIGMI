@@ -26,13 +26,12 @@ export async function GET(
   console.log('ID facture:', id);
 
   try {
-    // Charger la facture avec ses lignes et le client
+    // Charger la facture avec le client
     const { data: vente, error: venteError } = await supabase
       .from('ventes')
       .select(`
         *,
-        clients (*),
-        lignes_vente (*)
+        clients (*)
       `)
       .eq('id', id)
       .single();
@@ -45,6 +44,20 @@ export async function GET(
       return NextResponse.json({ error: 'Facture non trouvée', details: venteError?.message }, { status: 404 });
     }
 
+    // Charger les lignes séparément (pas de relation FK dans le schéma)
+    const { data: lignes, error: lignesError } = await supabase
+      .from('lignes_vente')
+      .select('*')
+      .eq('vente_id', id);
+
+    console.log('lignesError:', lignesError);
+    console.log('lignes:', lignes);
+
+    if (lignesError) {
+      console.error('Erreur chargement lignes:', lignesError);
+      return NextResponse.json({ error: 'Erreur chargement lignes', details: lignesError.message }, { status: 500 });
+    }
+
     // Mapper les données pour genererFacturePdf
     const data: FacturePdfData = {
       numero: vente.numero,
@@ -55,7 +68,7 @@ export async function GET(
         adresse: vente.clients?.adresse,
         telephone: vente.clients?.telephone,
       },
-      lignes: vente.lignes_vente
+      lignes: (lignes || [])
         .filter((l: any) => l.type_ligne === 'produit')
         .map((l: any) => ({
           designation: l.designation || '',
