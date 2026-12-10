@@ -5,7 +5,7 @@ export const LAYOUT_LISTE = {
   // Layout pour format paysage (A4 landscape: 297 x 210 mm)
   paysage: {
     titre: {
-      y: 58,
+      y: 70,
       fontSize: 14,
       font: 'helvetica',
       style: 'bold',
@@ -13,11 +13,11 @@ export const LAYOUT_LISTE = {
       align: 'center',
     },
     ligneInfo: {
-      y: 67,
+      y: 80,
       fontSize: 9,
     },
     tableau: {
-      startY: 73,
+      startY: 88,
     },
     pageSuivante: {
       startY: 55,
@@ -27,7 +27,7 @@ export const LAYOUT_LISTE = {
   // Layout pour format portrait (A4 portrait: 210 x 297 mm)
   portrait: {
     titre: {
-      y: 60,
+      y: 75,
       fontSize: 14,
       font: 'helvetica',
       style: 'bold',
@@ -35,11 +35,11 @@ export const LAYOUT_LISTE = {
       align: 'center',
     },
     ligneInfo: {
-      y: 69,
+      y: 85,
       fontSize: 9,
     },
     tableau: {
-      startY: 75,
+      startY: 92,
     },
     pageSuivante: {
       startY: 55,
