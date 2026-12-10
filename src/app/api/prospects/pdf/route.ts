@@ -11,17 +11,22 @@ const supabase = createClient(
 async function loadImageFromBucket(imageName: string): Promise<string | null> {
   try {
     const path = `pdf/${imageName}.png`;
-    const { data: imageData, error: imageError } = await supabase
+    const { data } = supabase
       .storage
       .from('templates')
-      .download(path);
+      .getPublicUrl(path);
 
-    if (imageError) {
-      console.warn(`Image ${path} non trouvée`);
+    const publicUrl = data.publicUrl;
+    console.log(`URL publique: ${publicUrl}`);
+
+    // Télécharger l'image depuis l'URL publique
+    const response = await fetch(publicUrl);
+    if (!response.ok) {
+      console.warn(`Erreur fetch ${publicUrl}: ${response.status}`);
       return null;
     }
 
-    const arrayBuffer = await imageData.arrayBuffer();
+    const arrayBuffer = await response.arrayBuffer();
     const base64 = Buffer.from(arrayBuffer).toString('base64');
     return `data:image/png;base64,${base64}`;
   } catch (error) {
