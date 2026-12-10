@@ -8,6 +8,17 @@ import { PageHeader } from '@/components/PageHeader';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import type { Fournisseur } from '@/types';
+import Swal from 'sweetalert2';
+
+const SWEETALERT_CONFIG = {
+  successButtonColor: '#1D4ED8',
+  errorButtonColor: '#DC2626',
+  customClass: {
+    popup: 'rounded-xl',
+    confirmButton: 'rounded-lg px-6 py-2',
+    cancelButton: 'rounded-lg px-6 py-2',
+  },
+};
 
 export default function FournisseursPage() {
   const [fournisseurs, setFournisseurs] = useState<Fournisseur[]>([]);
@@ -22,6 +33,47 @@ export default function FournisseursPage() {
     }
     fetchFournisseurs();
   }, []);
+
+  const handleDelete = async (id: string, raisonSociale: string) => {
+    const result = await Swal.fire({
+      title: 'Êtes-vous sûr ?',
+      text: `Vous allez supprimer le fournisseur "${raisonSociale}"`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+      cancelButtonColor: '#6B7280',
+      confirmButtonText: 'Oui, supprimer',
+      cancelButtonText: 'Annuler',
+      customClass: SWEETALERT_CONFIG.customClass,
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase.from('fournisseurs').delete().eq('id', id);
+        if (error) throw error;
+
+        await Swal.fire({
+          title: 'Supprimé !',
+          text: 'Le fournisseur a été supprimé avec succès',
+          icon: 'success',
+          confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+
+        // Rafraîchir la liste
+        const { data } = await supabase.from('fournisseurs').select('*').order('raison_sociale');
+        setFournisseurs(data || []);
+      } catch (error) {
+        await Swal.fire({
+          title: 'Erreur',
+          text: 'Erreur lors de la suppression du fournisseur',
+          icon: 'error',
+          confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+      }
+    }
+  };
 
   const filteredFournisseurs = fournisseurs.filter(f =>
     f.raison_sociale.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -136,7 +188,12 @@ export default function FournisseursPage() {
                               <Edit className="w-4 h-4" />
                             </Button>
                           </Link>
-                          <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => handleDelete(fournisseur.id, fournisseur.raison_sociale)}
+                          >
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
