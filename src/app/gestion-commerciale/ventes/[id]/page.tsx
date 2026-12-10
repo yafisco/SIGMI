@@ -235,10 +235,10 @@ export default function VenteDetailPage() {
                           )}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-900 font-medium">
-                          {ligne.reference || ligne.produits?.reference || 'N/A'}
+                          {ligne.reference || ligne.produits?.reference || '-'}
                         </td>
                         <td className="px-6 py-4 text-sm text-slate-900">
-                          {ligne.designation || ligne.produits?.designation || 'N/A'}
+                          {ligne.designation || ligne.produits?.designation || '-'}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-slate-600">{ligne.quantite}</td>
                         <td className="px-6 py-4 text-sm text-right text-slate-600">
