@@ -554,13 +554,13 @@ export interface MouvementStock {
   id: string;
   produit_id: string;
   produit_nom?: string;
-  type_mouvement: MouvementType;
+  type: MouvementType;
   quantite: number;
-  date_mouvement: string;
+  date: string;
   source: MouvementSource;
-  motif?: string;
+  notes?: string;
   reference?: string;
-  created_by?: string;
+  responsable_id?: string;
   created_at: string;
 }
 

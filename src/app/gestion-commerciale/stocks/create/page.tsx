@@ -14,9 +14,9 @@ function CreateMouvementPageContent() {
   const from = searchParams.get('from') || '';
   const [formData, setFormData] = useState({
     produit_id: '',
-    type_mouvement: 'entrée',
+    type: 'entree',
     quantite: '',
-    motif: '',
+    notes: '',
     reference: '',
   });
   const [loading, setLoading] = useState(false);
@@ -46,15 +46,15 @@ function CreateMouvementPageContent() {
       let quantite = quantiteValue;
 
       // Pour les sorties, stocker une valeur négative
-      if (formData.type_mouvement === 'sortie') {
+      if (formData.type === 'sortie') {
         quantite = -Math.abs(quantiteValue);
       }
 
       const { error } = await supabase.from('mouvements_stock').insert({
         produit_id: formData.produit_id,
-        type_mouvement: formData.type_mouvement,
+        type: formData.type,
         quantite,
-        motif: formData.motif,
+        notes: formData.notes,
         reference: formData.reference,
       });
 
@@ -114,12 +114,12 @@ function CreateMouvementPageContent() {
                   <div>
                     <label className="block text-sm font-semibold text-slate-700 mb-2">Type de mouvement *</label>
                     <select
-                      value={formData.type_mouvement}
-                      onChange={(e) => setFormData({ ...formData, type_mouvement: e.target.value })}
+                      value={formData.type}
+                      onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                       className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
                       required
                     >
-                      <option value="entrée">Entrée</option>
+                      <option value="entree">Entrée</option>
                       <option value="sortie">Sortie</option>
                       <option value="ajustement">Ajustement</option>
                     </select>
@@ -137,11 +137,11 @@ function CreateMouvementPageContent() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">Motif</label>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Notes</label>
                   <input
                     type="text"
-                    value={formData.motif}
-                    onChange={(e) => setFormData({ ...formData, motif: e.target.value })}
+                    value={formData.notes}
+                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                     className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl"
                     placeholder="Ex: Réception, Vente, Casse, Correction..."
                   />
