@@ -7,6 +7,32 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
+function versPdfData(vente: any, lignes: any[]): FacturePdfData {
+  // Vérifier qu'il y a des lignes
+  const lignesProduit = lignes.filter((l: any) => l.type_ligne === 'produit');
+  if (lignesProduit.length === 0) {
+    throw new Error('La facture ne contient aucune ligne de produit');
+  }
+
+  return {
+    numero: vente.numero,
+    date: new Date(vente.date).toLocaleDateString('fr-FR'),
+    objet: vente.objet || '',
+    client: {
+      nom: vente.clients?.nom || '',
+      adresse: vente.clients?.adresse,
+      telephone: vente.clients?.telephone,
+    },
+    lignes: lignesProduit.map((l: any) => ({
+      designation: l.designation || '',
+      dimensions: '',
+      quantite: Number(l.quantite) || 0,
+      prixUnitaire: Number(l.prix_unitaire) || 0,
+    })),
+    tauxTva: 0,
+  };
+}
+
 async function chargerFond(imageName: string): Promise<string> {
   const path = `pdf/${imageName}.png`;
   const { data } = supabase.storage.from('templates').getPublicUrl(path);
@@ -58,26 +84,13 @@ export async function GET(
       return NextResponse.json({ error: 'Erreur chargement lignes', details: lignesError.message }, { status: 500 });
     }
 
+    // Diagnostic : afficher les données brutes
+    const factureBrute = { vente, lignes };
+    console.log('=== DONNÉES FACTURE ===');
+    console.log(JSON.stringify(factureBrute, null, 2));
+
     // Mapper les données pour genererFacturePdf
-    const data: FacturePdfData = {
-      numero: vente.numero,
-      date: new Date(vente.date).toLocaleDateString('fr-FR'),
-      objet: '',
-      client: {
-        nom: vente.clients?.nom || '',
-        adresse: vente.clients?.adresse,
-        telephone: vente.clients?.telephone,
-      },
-      lignes: (lignes || [])
-        .filter((l: any) => l.type_ligne === 'produit')
-        .map((l: any) => ({
-          designation: l.designation || '',
-          dimensions: '',
-          quantite: l.quantite,
-          prixUnitaire: l.prix_unitaire,
-        })),
-      tauxTva: 0,
-    };
+    const data = versPdfData(vente, lignes || []);
 
     // Charger le fond et générer le PDF
     console.log('Chargement du fond template_vierge...');
