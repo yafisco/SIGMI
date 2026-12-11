@@ -1,32 +1,82 @@
 'use client';
 
-import { useState, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Users, Upload, Download, Search, Trash2, Edit, Mail, Building2, ArrowLeft, Plus } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Users, Upload, Download, Search, Trash2, Pencil, Mail, Phone, MapPin,
+  Building2, Plus, FileSpreadsheet, CalendarPlus, X,
+} from 'lucide-react';
+import Swal from 'sweetalert2';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/PageHeader';
-import Link from 'next/link';
 import { useContactsEmail } from '@/lib/api/useContactsEmail';
-import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
+import {
+  buildTemplateCsv, contactsToCsv, downloadCsv, parseContactsCsv,
+} from '@/lib/csv/contactsEmailCsv';
+import type { ContactEmail, CreateContactEmailInput } from '@/types';
+
+/* ------------------------------------------------------------------ */
+/* Utilitaires d'affichage                                             */
+/* ------------------------------------------------------------------ */
+
+const formatDate = (iso?: string) =>
+  iso ? new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+const initiales = (nom: string) =>
+  nom.split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join('').toUpperCase();
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+const aujourdhui = () => new Date().toISOString().slice(0, 10);
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
 export default function ContactsEmailPage() {
-  const { contacts, createContact, deleteContact, importContacts } = useContactsEmail();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const { contacts, createContact, updateContact, deleteContact, importContacts } = useContactsEmail();
+  const [recherche, setRecherche] = useState('');
+  const [secteurFiltre, setSecteurFiltre] = useState('');
+  const [modal, setModal] = useState<{ open: boolean; contact: ContactEmail | null }>({ open: false, contact: null });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const filteredContacts = contacts.data?.filter(
-    (contact) =>
-      contact.nom_entreprise.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      contact.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      contact.secteur?.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  const liste = contacts.data ?? [];
 
-  const handleDelete = async (id: string, nom: string) => {
-    const result = await Swal.fire({
+  /* Statistiques ---------------------------------------------------- */
+  const stats = useMemo(() => {
+    const now = new Date();
+    const ceMois = liste.filter((c) => {
+      const d = new Date(c.created_at ?? c.date);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    }).length;
+    const secteurs = Array.from(new Set(liste.map((c) => c.secteur?.trim()).filter(Boolean) as string[])).sort();
+    return { total: liste.length, ceMois, secteurs };
+  }, [liste]);
+
+  /* Filtrage -------------------------------------------------------- */
+  const filtres = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    return liste.filter((c) => {
+      const okSecteur = !secteurFiltre || c.secteur === secteurFiltre;
+      const okTexte = !q || [c.nom_entreprise, c.email, c.secteur, c.telephone, c.adresse]
+        .some((v) => v?.toLowerCase().includes(q));
+      return okSecteur && okTexte;
+    });
+  }, [liste, recherche, secteurFiltre]);
+
+  /* Actions --------------------------------------------------------- */
+  const alerte = (title: string, text: string, icon: 'success' | 'error' | 'warning' | 'info') =>
+    Swal.fire({
+      title, text, icon,
+      confirmButtonColor: icon === 'success' ? SWEETALERT_CONFIG.successButtonColor : SWEETALERT_CONFIG.confirmButtonColor,
+      customClass: SWEETALERT_CONFIG.customClass,
+    });
+
+  const handleDelete = async (c: ContactEmail) => {
+    const r = await Swal.fire({
       title: 'Supprimer ce contact ?',
-      text: `Êtes-vous sûr de vouloir supprimer ${nom} ?`,
+      text: `${c.nom_entreprise} (${c.email}) sera définitivement supprimé.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
@@ -35,416 +85,389 @@ export default function ContactsEmailPage() {
       cancelButtonText: 'Annuler',
       customClass: SWEETALERT_CONFIG.customClass,
     });
-
-    if (result.isConfirmed) {
-      try {
-        await deleteContact.mutateAsync(id);
-        await Swal.fire({
-          title: 'Supprimé !',
-          text: 'Le contact a été supprimé.',
-          icon: 'success',
-          confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
-          customClass: SWEETALERT_CONFIG.customClass,
-        });
-      } catch (error) {
-        await Swal.fire({
-          title: 'Erreur',
-          text: 'Impossible de supprimer le contact.',
-          icon: 'error',
-          confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
-          customClass: SWEETALERT_CONFIG.customClass,
-        });
-      }
+    if (!r.isConfirmed) return;
+    try {
+      await deleteContact.mutateAsync(c.id);
+      await alerte('Supprimé', 'Le contact a été supprimé.', 'success');
+    } catch {
+      await alerte('Erreur', 'Impossible de supprimer le contact.', 'error');
     }
   };
 
-  const handleImportCSV = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const handleSave = async (data: CreateContactEmailInput) => {
+    const emailNormalise = data.email.trim().toLowerCase();
+    const doublon = liste.find((c) => c.email.toLowerCase() === emailNormalise && c.id !== modal.contact?.id);
+    if (doublon) {
+      await alerte('Doublon', `L'e-mail ${emailNormalise} existe déjà (${doublon.nom_entreprise}).`, 'warning');
+      return;
+    }
+    try {
+      if (modal.contact) await updateContact.mutateAsync({ id: modal.contact.id, ...data, email: emailNormalise });
+      else await createContact.mutateAsync({ ...data, email: emailNormalise, date: aujourdhui() });
+      setModal({ open: false, contact: null });
+      await alerte('Enregistré', modal.contact ? 'Contact modifié.' : 'Contact ajouté.', 'success');
+    } catch {
+      await alerte('Erreur', "Impossible d'enregistrer le contact.", 'error');
+    }
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // permet de réimporter le même fichier
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const text = e.target?.result as string;
-      const lines = text.split('\n').slice(1);
-      const contactsData = lines
-        .filter((line) => line.trim())
-        .map((line) => {
-          const [nom_entreprise, email, telephone, adresse, secteur] = line.split(',');
-          return {
-            nom_entreprise: nom_entreprise?.trim() || '',
-            email: email?.trim() || '',
-            telephone: telephone?.trim() || undefined,
-            adresse: adresse?.trim() || undefined,
-            secteur: secteur?.trim() || undefined,
-          };
-        })
-        .filter((c) => c.nom_entreprise && c.email);
+    const texte = await file.text();
+    const { valides, rejets } = parseContactsCsv(texte, liste.map((c) => c.email));
 
-      try {
-        await importContacts.mutateAsync(contactsData);
-        await Swal.fire({
-          title: 'Import réussi !',
-          text: `${contactsData.length} contacts importés.`,
-          icon: 'success',
-          confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
-          customClass: SWEETALERT_CONFIG.customClass,
-        });
-      } catch (error) {
-        await Swal.fire({
-          title: 'Erreur',
-          text: 'Impossible d\'importer les contacts.',
-          icon: 'error',
-          confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
-          customClass: SWEETALERT_CONFIG.customClass,
-        });
-      }
-    };
-    reader.readAsText(file);
+    const rejetsHtml = rejets.length
+      ? `<div style="text-align:left;max-height:180px;overflow:auto;font-size:13px;margin-top:8px">
+           <b>${rejets.length} ligne(s) ignorée(s) :</b>
+           <ul style="margin:6px 0 0 18px">${rejets.slice(0, 50)
+             .map((r) => `<li>Ligne ${r.ligne} : ${escapeHtml(r.raison)}</li>`).join('')}</ul></div>`
+      : '';
+
+    if (valides.length === 0) {
+      await Swal.fire({ title: 'Aucun contact importé', html: rejetsHtml || 'Le fichier est vide.', icon: 'warning',
+        confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor, customClass: SWEETALERT_CONFIG.customClass });
+      return;
+    }
+
+    const ok = await Swal.fire({
+      title: `Importer ${valides.length} contact(s) ?`, html: rejetsHtml, icon: 'question', showCancelButton: true,
+      confirmButtonText: 'Importer', cancelButtonText: 'Annuler',
+      confirmButtonColor: SWEETALERT_CONFIG.successButtonColor, cancelButtonColor: SWEETALERT_CONFIG.cancelButtonColor,
+      customClass: SWEETALERT_CONFIG.customClass,
+    });
+    if (!ok.isConfirmed) return;
+
+    try {
+      await importContacts.mutateAsync(valides.map((c) => ({ ...c, date: aujourdhui() })));
+      await alerte('Import réussi', `${valides.length} contact(s) importé(s).`, 'success');
+    } catch {
+      await alerte('Erreur', "L'import a échoué. Aucun contact n'a été ajouté.", 'error');
+    }
   };
 
-  const handleExportCSV = () => {
-    const headers = ['Nom entreprise', 'Email', 'Téléphone', 'Adresse', 'Secteur', 'Date'];
-    const rows = contacts.data?.map((c) => [
-      c.nom_entreprise,
-      c.email,
-      c.telephone || '',
-      c.adresse || '',
-      c.secteur || '',
-      c.date,
-    ]) || [];
-
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `contacts_email_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
+  const handleExport = () => {
+    if (filtres.length === 0) return alerte('Rien à exporter', 'Aucun contact dans la liste affichée.', 'info');
+    downloadCsv(contactsToCsv(filtres), `contacts_email_${aujourdhui()}.csv`);
   };
 
+  /* Rendu ------------------------------------------------------------ */
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
+    <div className="min-h-screen bg-slate-50">
       <PageHeader
-        title="Base de Contacts E-mails"
+        title="Base de contacts e-mails"
         description="Gérez votre base de contacts pour les campagnes d'e-mailing"
-        actionLabel="Nouveau contact"
+        backHref="/commercial"
         extraAction={
-          <div className="flex gap-2">
-            <Button onClick={() => fileInputRef.current?.click()} variant="outline">
-              <Upload className="w-4 h-4 mr-2" />
-              Import CSV
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => downloadCsv(buildTemplateCsv(), 'modele_contacts_email.csv')}
+              className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+              <FileSpreadsheet className="mr-2 h-4 w-4" /> Modèle CSV
             </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".csv"
-              onChange={handleImportCSV}
-              className="hidden"
-            />
-            <Button onClick={handleExportCSV} variant="outline">
-              <Download className="w-4 h-4 mr-2" />
-              Export CSV
+            <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={importContacts.isPending}
+              className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+              <Upload className="mr-2 h-4 w-4" /> {importContacts.isPending ? 'Import…' : 'Importer'}
+            </Button>
+            <input ref={fileInputRef} type="file" accept=".csv,text/csv" onChange={handleImport} className="hidden" />
+            <Button variant="outline" onClick={handleExport}
+              className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+              <Download className="mr-2 h-4 w-4" /> Exporter
+            </Button>
+            <Button onClick={() => setModal({ open: true, contact: null })}
+              className="border-2 border-[#D4AF37] bg-[#D4AF37] font-semibold text-[#0F172A] hover:bg-[#c9a332]">
+              <Plus className="mr-2 h-4 w-4" /> Nouveau contact
             </Button>
           </div>
         }
       />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="mb-6"
-      >
-        <Link href="/commercial">
-          <button className="flex items-center gap-2 text-slate-600 hover:text-[#1D4ED8] transition-colors">
-            <ArrowLeft className="w-5 h-5" />
-            Retour à Commercial
-          </button>
-        </Link>
-      </motion.div>
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        {/* Statistiques */}
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard label="Total contacts" value={stats.total} icon={<Users className="h-5 w-5" />} tone="blue" />
+          <StatCard label="Ajoutés ce mois" value={stats.ceMois} icon={<CalendarPlus className="h-5 w-5" />} tone="green" />
+          <StatCard label="Secteurs représentés" value={stats.secteurs.length} icon={<Building2 className="h-5 w-5" />} tone="amber" />
+        </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Cartes de statistiques */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.1 }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
-        >
-          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-6 text-white shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-blue-100 text-sm mb-1">Total contacts</p>
-                <p className="text-3xl font-bold">{contacts.data?.length || 0}</p>
-              </div>
-              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                <Users className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
-          <div className="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-green-100 text-sm mb-1">Contacts ce mois</p>
-                <p className="text-3xl font-bold">
-                  {contacts.data?.filter(c => {
-                    const date = new Date(c.date);
-                    const now = new Date();
-                    return date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-                  }).length || 0}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                <Mail className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
-          <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-6 text-white shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-purple-100 text-sm mb-1">Secteurs représentés</p>
-                <p className="text-3xl font-bold">
-                  {new Set(contacts.data?.map(c => c.secteur).filter(Boolean)).size || 0}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                <Building2 className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Recherche */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="mb-6"
-        >
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
+        {/* Barre d'outils */}
+        <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:flex-row md:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
-              type="text"
-              placeholder="Rechercher par entreprise, email ou secteur..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] focus:border-[#1D4ED8] transition-all"
+              type="search"
+              placeholder="Rechercher une entreprise, un e-mail, un téléphone…"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
             />
           </div>
-        </motion.div>
+          <select
+            value={secteurFiltre}
+            onChange={(e) => setSecteurFiltre(e.target.value)}
+            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#1D4ED8] md:w-56"
+          >
+            <option value="">Tous les secteurs</option>
+            {stats.secteurs.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <p className="whitespace-nowrap text-sm text-slate-500">
+            {filtres.length} / {stats.total} contact{stats.total > 1 ? 's' : ''}
+          </p>
+        </section>
 
-        {/* Liste des contacts */}
+        {/* Liste */}
         {contacts.isLoading ? (
-          <div className="text-center py-16">
-            <div className="inline-block w-16 h-16 border-4 border-[#D4AF37] border-t-transparent rounded-full animate-spin mb-4" />
-            <p className="text-slate-600">Chargement des contacts...</p>
+          <div className="rounded-xl border border-slate-200 bg-white p-16 text-center">
+            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-[#D4AF37] border-t-transparent" />
+            <p className="text-sm text-slate-500">Chargement des contacts…</p>
           </div>
-        ) : filteredContacts.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            className="text-center py-16"
-          >
-            <div className="inline-block w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-              <Users className="w-8 h-8 text-blue-600" />
-            </div>
-            <p className="text-slate-600 text-lg">Aucun contact trouvé</p>
-          </motion.div>
+        ) : contacts.isError ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+            Impossible de charger les contacts. Vérifiez votre connexion et vos droits d'accès.
+          </div>
+        ) : filtres.length === 0 ? (
+          <EmptyState
+            filtreActif={!!recherche || !!secteurFiltre}
+            onNouveau={() => setModal({ open: true, contact: null })}
+            onModele={() => downloadCsv(buildTemplateCsv(), 'modele_contacts_email.csv')}
+          />
         ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-          >
-            {filteredContacts.map((contact, index) => (
-              <motion.div
-                key={contact.id}
-                initial={{ opacity: 0, y: 50, scale: 0.95 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.6, delay: index * 0.05 }}
-                whileHover={{ y: -10, scale: 1.02 }}
-                className="relative group"
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-slate-100 to-white rounded-2xl transform rotate-2 group-hover:rotate-4 transition-all duration-500" />
-                <div className="relative bg-gradient-to-br from-white to-slate-50 rounded-2xl p-6 shadow-lg hover:shadow-2xl border border-slate-100 hover:border-blue-200 transition-all duration-500 overflow-hidden">
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-blue-100/50 to-transparent rounded-full blur-2xl group-hover:from-blue-200/50 transition-all duration-500" />
-                  
-                  <div className="flex items-start gap-4 mb-4 relative">
-                    <motion.div
-                      whileHover={{ rotate: 360, scale: 1.1 }}
-                      transition={{ duration: 0.6 }}
-                      className="w-14 h-14 bg-gradient-to-br from-[#1D4ED8] to-[#2563EB] rounded-xl flex items-center justify-center shadow-lg flex-shrink-0"
-                    >
-                      <Building2 className="w-7 h-7 text-white" />
-                    </motion.div>
-                    <div className="flex-1">
-                      <h3 className="text-lg font-bold text-slate-900 mb-1">{contact.nom_entreprise}</h3>
-                      <p className="text-sm text-slate-600">{contact.secteur || 'Secteur non renseigné'}</p>
-                    </div>
-                  </div>
+          <>
+            {/* Tableau (écrans moyens et grands) */}
+            <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm md:block">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Entreprise</th>
+                    <th className="px-4 py-3">E-mail</th>
+                    <th className="px-4 py-3">Téléphone</th>
+                    <th className="px-4 py-3">Adresse</th>
+                    <th className="px-4 py-3">Ajouté le</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtres.map((c) => (
+                    <tr key={c.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar nom={c.nom_entreprise} />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">{c.nom_entreprise}</p>
+                            <SecteurBadge secteur={c.secteur} />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <a href={`mailto:${c.email}`} className="text-[#1D4ED8] hover:underline">{c.email}</a>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{c.telephone || '—'}</td>
+                      <td className="max-w-[200px] truncate px-4 py-3 text-slate-600" title={c.adresse}>{c.adresse || '—'}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDate(c.date || c.created_at)}</td>
+                      <td className="px-4 py-3">
+                        <RowActions onEdit={() => setModal({ open: true, contact: c })} onDelete={() => handleDelete(c)} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-                  <div className="space-y-2 relative">
-                    <div className="flex items-center gap-2 text-sm text-slate-600">
-                      <Mail className="w-4 h-4 text-[#1D4ED8]" />
-                      {contact.email}
+            {/* Cartes (mobile) */}
+            <div className="grid gap-3 md:hidden">
+              {filtres.map((c) => (
+                <div key={c.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="flex items-start gap-3">
+                    <Avatar nom={c.nom_entreprise} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-900">{c.nom_entreprise}</p>
+                      <SecteurBadge secteur={c.secteur} />
                     </div>
-                    {contact.telephone && (
-                      <div className="flex items-center gap-2 text-sm text-slate-600">
-                        <span className="w-4 h-4 text-[#1D4ED8]">📞</span>
-                        {contact.telephone}
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2 text-sm text-slate-600">
-                      <span className="w-4 h-4 text-[#1D4ED8]">📅</span>
-                      {contact.date}
-                    </div>
+                    <RowActions onEdit={() => setModal({ open: true, contact: c })} onDelete={() => handleDelete(c)} />
                   </div>
-
-                  <div className="flex items-center gap-2 mt-4 pt-4 border-t border-slate-100">
-                    <motion.button
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => {/* TODO: Implement edit modal */}}
-                      className="flex-1 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white px-3 py-2 rounded-lg text-sm font-medium hover:shadow-lg transition-all"
-                    >
-                      <Edit className="w-4 h-4 mr-2 inline" />
-                      Modifier
-                    </motion.button>
-                    <motion.button
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.9 }}
-                      onClick={() => handleDelete(contact.id, contact.nom_entreprise)}
-                      className="text-red-500 hover:text-red-700 p-2 rounded-lg hover:bg-red-50 transition-all"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </motion.button>
+                  <div className="mt-3 space-y-1.5 text-sm text-slate-600">
+                    <p className="flex items-center gap-2"><Mail className="h-4 w-4 text-slate-400" />
+                      <a href={`mailto:${c.email}`} className="truncate text-[#1D4ED8]">{c.email}</a></p>
+                    {c.telephone && <p className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" />{c.telephone}</p>}
+                    {c.adresse && <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-slate-400" />{c.adresse}</p>}
+                    <p className="flex items-center gap-2"><CalendarPlus className="h-4 w-4 text-slate-400" />{formatDate(c.date || c.created_at)}</p>
                   </div>
                 </div>
-              </motion.div>
-            ))}
-          </motion.div>
+              ))}
+            </div>
+          </>
         )}
-      </div>
+      </main>
 
-      {showCreateModal && (
-        <CreateContactModal
-          onClose={() => setShowCreateModal(false)}
-          onSubmit={async (data) => {
-            try {
-              await createContact.mutateAsync(data);
-              setShowCreateModal(false);
-              await Swal.fire({
-                title: 'Succès',
-                text: 'Contact créé avec succès.',
-                icon: 'success',
-                confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
-                customClass: SWEETALERT_CONFIG.customClass,
-              });
-            } catch (error) {
-              await Swal.fire({
-                title: 'Erreur',
-                text: 'Impossible de créer le contact.',
-                icon: 'error',
-                confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
-                customClass: SWEETALERT_CONFIG.customClass,
-              });
-            }
-          }}
+      {modal.open && (
+        <ContactModal
+          contact={modal.contact}
+          secteurs={stats.secteurs}
+          enCours={createContact.isPending || updateContact.isPending}
+          onClose={() => setModal({ open: false, contact: null })}
+          onSubmit={handleSave}
         />
       )}
     </div>
   );
 }
 
-function CreateContactModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (data: any) => void }) {
-  const [formData, setFormData] = useState({
-    nom_entreprise: '',
-    email: '',
-    telephone: '',
-    adresse: '',
-    secteur: '',
-  });
+/* ------------------------------------------------------------------ */
+/* Petits composants                                                   */
+/* ------------------------------------------------------------------ */
 
-  const handleSubmit = (e: React.FormEvent) => {
+const TONES = {
+  blue: 'bg-blue-50 text-blue-700',
+  green: 'bg-emerald-50 text-emerald-700',
+  amber: 'bg-amber-50 text-amber-700',
+} as const;
+
+function StatCard({ label, value, icon, tone }: { label: string; value: number; icon: React.ReactNode; tone: keyof typeof TONES }) {
+  return (
+    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div>
+        <p className="text-sm text-slate-500">{label}</p>
+        <p className="mt-1 text-3xl font-bold text-slate-900">{value}</p>
+      </div>
+      <div className={`flex h-11 w-11 items-center justify-center rounded-lg ${TONES[tone]}`}>{icon}</div>
+    </div>
+  );
+}
+
+function Avatar({ nom }: { nom: string }) {
+  return (
+    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-sm font-bold text-white">
+      {initiales(nom) || <Building2 className="h-5 w-5" />}
+    </div>
+  );
+}
+
+function SecteurBadge({ secteur }: { secteur?: string }) {
+  return secteur
+    ? <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{secteur}</span>
+    : <span className="mt-0.5 inline-block text-xs italic text-slate-400">Secteur non renseigné</span>;
+}
+
+function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+  return (
+    <div className="flex justify-end gap-1">
+      <button onClick={onEdit} title="Modifier" aria-label="Modifier"
+        className="rounded-lg p-2 text-slate-500 transition hover:bg-blue-50 hover:text-[#1D4ED8]">
+        <Pencil className="h-4 w-4" />
+      </button>
+      <button onClick={onDelete} title="Supprimer" aria-label="Supprimer"
+        className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600">
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function EmptyState({ filtreActif, onNouveau, onModele }: { filtreActif: boolean; onNouveau: () => void; onModele: () => void }) {
+  return (
+    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50">
+        <Users className="h-6 w-6 text-[#1D4ED8]" />
+      </div>
+      {filtreActif ? (
+        <p className="text-slate-600">Aucun contact ne correspond à votre recherche.</p>
+      ) : (
+        <>
+          <p className="font-semibold text-slate-900">Votre base de contacts est vide</p>
+          <p className="mt-1 text-sm text-slate-500">Ajoutez un contact ou importez un fichier CSV à partir du modèle.</p>
+          <div className="mt-5 flex justify-center gap-2">
+            <Button onClick={onNouveau} className="bg-[#1D4ED8] hover:bg-[#1E40AF]"><Plus className="mr-2 h-4 w-4" />Nouveau contact</Button>
+            <Button variant="outline" onClick={onModele}><FileSpreadsheet className="mr-2 h-4 w-4" />Télécharger le modèle</Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Modale création / modification                                      */
+/* ------------------------------------------------------------------ */
+
+function ContactModal({
+  contact, secteurs, enCours, onClose, onSubmit,
+}: {
+  contact: ContactEmail | null;
+  secteurs: string[];
+  enCours: boolean;
+  onClose: () => void;
+  onSubmit: (data: CreateContactEmailInput) => void;
+}) {
+  const [form, setForm] = useState({
+    nom_entreprise: contact?.nom_entreprise ?? '',
+    email: contact?.email ?? '',
+    telephone: contact?.telephone ?? '',
+    adresse: contact?.adresse ?? '',
+    secteur: contact?.secteur ?? '',
+  });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(formData);
+    onSubmit({
+      nom_entreprise: form.nom_entreprise.trim(),
+      email: form.email.trim(),
+      telephone: form.telephone.trim() || undefined,
+      adresse: form.adresse.trim() || undefined,
+      secteur: form.secteur.trim() || undefined,
+    });
   };
 
+  const input = 'h-10 w-full rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20';
+
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl"
-      >
-        <h2 className="text-xl font-bold mb-4">Nouveau contact</h2>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nom entreprise *</label>
-            <input
-              type="text"
-              required
-              value={formData.nom_entreprise}
-              onChange={(e) => setFormData({ ...formData, nom_entreprise: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-            />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={onClose}>
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+          <h2 className="text-lg font-bold text-slate-900">{contact ? 'Modifier le contact' : 'Nouveau contact'}</h2>
+          <button onClick={onClose} aria-label="Fermer" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4 px-6 py-5">
+          <Field label="Nom de l'entreprise" required>
+            <input required autoFocus value={form.nom_entreprise} onChange={set('nom_entreprise')} className={input} />
+          </Field>
+          <Field label="E-mail" required>
+            <input required type="email" value={form.email} onChange={set('email')} className={input} placeholder="contact@entreprise.sn" />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Téléphone">
+              <input type="tel" value={form.telephone} onChange={set('telephone')} className={input} placeholder="77 000 00 00" />
+            </Field>
+            <Field label="Secteur">
+              <input list="secteurs-connus" value={form.secteur} onChange={set('secteur')} className={input} placeholder="Banque, BTP…" />
+              <datalist id="secteurs-connus">{secteurs.map((s) => <option key={s} value={s} />)}</datalist>
+            </Field>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email *</label>
-            <input
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Téléphone</label>
-            <input
-              type="text"
-              value={formData.telephone}
-              onChange={(e) => setFormData({ ...formData, telephone: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Adresse</label>
-            <input
-              type="text"
-              value={formData.adresse}
-              onChange={(e) => setFormData({ ...formData, adresse: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Secteur</label>
-            <input
-              type="text"
-              value={formData.secteur}
-              onChange={(e) => setFormData({ ...formData, secteur: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]"
-            />
-          </div>
-          <div className="flex gap-3 justify-end pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-50"
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white rounded-lg hover:shadow-lg"
-            >
-              Créer
-            </button>
+          <Field label="Adresse">
+            <input value={form.adresse} onChange={set('adresse')} className={input} placeholder="Ville, quartier" />
+          </Field>
+
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
+            <Button type="submit" disabled={enCours} className="bg-[#1D4ED8] hover:bg-[#1E40AF]">
+              {enCours ? 'Enregistrement…' : contact ? 'Enregistrer' : 'Ajouter'}
+            </Button>
           </div>
         </form>
-      </motion.div>
+      </div>
     </div>
+  );
+}
+
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-sm font-medium text-slate-700">
+        {label} {required && <span className="text-red-500">*</span>}
+      </span>
+      {children}
+    </label>
   );
 }
