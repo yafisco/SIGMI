@@ -1,105 +1,111 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import jsPDF from 'jspdf';
+import { genererAgrementPdf, AgrementPdfData } from '@/lib/pdf/agrementPdf';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-async function loadImageFromBucket(imageName: string): Promise<string | null> {
+// Charger le template depuis le système de fichiers (public/templates)
+async function chargerFond(): Promise<string> {
   try {
-    const path = `pdf/${imageName}.png`;
-    const { data } = supabase
-      .storage
-      .from('templates')
-      .getPublicUrl(path);
-
-    const publicUrl = data.publicUrl;
-    console.log(`URL publique: ${publicUrl}`);
-
-    const response = await fetch(publicUrl);
-    if (!response.ok) {
-      console.warn(`Erreur fetch ${publicUrl}: ${response.status}`);
-      return null;
-    }
-
-    const arrayBuffer = await response.arrayBuffer();
-    const base64 = Buffer.from(arrayBuffer).toString('base64');
+    const fs = await import('fs');
+    const path = await import('path');
+    const templatePath = path.join(process.cwd(), 'public', 'templates', 'template_vierge.png');
+    const buffer = fs.readFileSync(templatePath);
+    const base64 = buffer.toString('base64');
     return `data:image/png;base64,${base64}`;
   } catch (error) {
-    console.error('Erreur chargement image:', error);
-    return null;
+    console.error('Erreur chargement fond:', error);
+    throw new Error('Impossible de charger le template template_vierge.png');
   }
+}
+
+// Formater la date en toutes lettres (ex: "11 décembre 2026")
+function formaterDateFrancais(date: Date): string {
+  const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' };
+  return date.toLocaleDateString('fr-FR', options);
+}
+
+// Générer une référence automatique au format AGR-AAAA-0001
+async function genererReference(): Promise<string> {
+  const annee = new Date().getFullYear();
+  const result = await supabase
+    .from('demandes_agrement')
+    .select('id')
+    .gte('created_at', `${annee}-01-01`)
+    .lt('created_at', `${annee + 1}-01-01`)
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  const count = result.data?.length || 0;
+  const numero = (count + 1).toString().padStart(4, '0');
+  return "AGR-" + annee + "-" + numero;
 }
 
 export async function GET(request: NextRequest) {
   try {
-    // Créer le PDF en format portrait
-    const doc = new jsPDF();
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
 
-    // Ajouter le template en fond de page
-    const templateImage = await loadImageFromBucket('template_agrement');
-    if (templateImage) {
-      doc.addImage(templateImage, 'PNG', 0, 0, 210, 297);
-    } else {
-      // Fallback texte si pas d'image
-      doc.setFontSize(20);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(47, 59, 76);
-      doc.text('GROUP MI', 15, 20);
-
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
-      doc.text('Demande d\'Agrément', 15, 30);
+    if (!id) {
+      return NextResponse.json({ error: 'ID de demande requis' }, { status: 400 });
     }
 
-    // Logo et en-tête GROUP MI (ajoutés au-dessus du template)
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(47, 59, 76);
-    doc.text('GROUP MI', 15, 15);
+    // Charger la demande depuis la base
+    const { data: demande, error } = await supabase
+      .from('demandes_agrement')
+      .select('*')
+      .eq('id', id)
+      .single();
 
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100, 100, 100);
-    doc.text('Diversifier, innover, impacter', 15, 20);
+    if (error || !demande) {
+      return NextResponse.json({ error: 'Demande non trouvée' }, { status: 404 });
+    }
 
-    doc.setFontSize(7);
-    doc.setTextColor(80, 80, 80);
-    doc.text('Ingénierie Informatique | Génie Civil & BTP | Transition Energétique | Trading International | Agro Business', 15, 25);
+    // Charger le client pour le destinataire
+    const { data: client } = await supabase
+      .from('clients')
+      .select('nom, adresse, ville, pays, structure')
+      .eq('id', demande.client_id)
+      .single();
 
-    // Date (positionnée selon le template)
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(0, 0, 0);
-    doc.text('Fait à Thiès le ' + new Date().toLocaleDateString('fr-FR'), 140, 240);
+    // Construire l'objet AgrementPdfData
+    const data: AgrementPdfData = {
+      reference: await genererReference(),
+      destinataire: [
+        'Monsieur le Directeur Général',
+        ...(client?.structure ? [`de ${client.structure}`] : []),
+        ...(client?.ville ? [client.ville] : []),
+      ],
+      objet: demande.libelle || '',
+      date: formaterDateFrancais(new Date(demande.created_at)),
+      formuleAppel: 'Monsieur le Directeur Général,',
+      paragraphes: (demande.decision || '').split('\n\n').filter((p: string) => p.trim()),
+      formulePolitesse: 'Je vous prie d\'agréer, Monsieur le Directeur Général, l\'expression de ma haute considération.',
+      signataire: { titre: 'Le Directeur Général' },
+    };
 
-    // Signature (positionnée selon le template)
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(0, 0, 0);
-    doc.text('Le Directeur Général', 140, 260);
+    // Charger le fond
+    const fond = await chargerFond();
 
-    // Footer avec informations de contact
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(80, 80, 80);
-    doc.text('Holding GROUP MI, Dixième RIAOM, Derrière la Manufacture, Thiès, Sénégal', 15, 285);
-    doc.text('RC: SN DKR 2026 -B - 16607 | NINEA: 013042817 2V2', 15, 288);
-    doc.text('Tel: 77 450 20 32 | Email: info@madinainfotech.com', 15, 291);
+    // Générer le PDF
+    const doc = genererAgrementPdf(data, fond);
 
     // Retourner le PDF
     const pdfBuffer = Buffer.from(doc.output('arraybuffer'));
     return new NextResponse(pdfBuffer, {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': 'attachment; filename="agrement.pdf"',
+        'Content-Disposition': `attachment; filename="Demande_Agrement_${data.reference}.pdf"`,
       },
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Erreur génération PDF agrément:', error);
-    return NextResponse.json({ error: 'Erreur génération PDF' }, { status: 500 });
+    return NextResponse.json({ 
+      error: error.message || 'Erreur génération PDF',
+      details: String(error)
+    }, { status: 500 });
   }
 }

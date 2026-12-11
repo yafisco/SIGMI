@@ -53,19 +53,21 @@ export default function DemandeAgrementDetailPage() {
 
   const handleDownloadPDF = async () => {
     try {
-      const libelleParts = demande.libelle.split(' - ');
-      const reference = libelleParts.length > 1 ? libelleParts[0] : '';
-      const objet = libelleParts.length > 1 ? libelleParts.slice(1).join(' - ') : demande.libelle;
+      const response = await fetch(`/api/agrements/pdf?id=${demande.id}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Erreur génération PDF');
+      }
 
-      const doc = await generateGMITPDF({
-        type: 'demande_agrement',
-        numero: reference || '',
-        objet: objet,
-        contenu: demande.decision || '',
-        destinataire: demande.destinataire || '',
-      });
-
-      doc.save(`Demande_Agrement_${demande.libelle}.pdf`);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Demande_Agrement_${demande.reference || demande.libelle}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
       await Swal.fire({
         title: 'Succès !',
@@ -74,10 +76,10 @@ export default function DemandeAgrementDetailPage() {
         confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
       });
-    } catch (error) {
+    } catch (error: any) {
       await Swal.fire({
         title: 'Erreur',
-        text: 'Erreur lors du téléchargement',
+        text: error.message || 'Erreur lors du téléchargement',
         icon: 'error',
         confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
