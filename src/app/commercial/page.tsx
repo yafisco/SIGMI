@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Target, TrendingUp, DollarSign, Users, Briefcase, MessageSquare, Calendar, Mail, Plus, ArrowRight, Sparkles, ArrowLeft } from 'lucide-react';
+import { Target, TrendingUp, DollarSign, Users, Briefcase, MessageSquare, Calendar, Plus, ArrowRight, Sparkles, ArrowLeft, BookUser } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
@@ -95,9 +95,9 @@ export default function CommercialPage() {
     },
     {
       id: 'contacts-email',
-      title: 'Base e-mails',
+      title: 'Contacts e-mail',
       description: 'Gérez votre base de contacts pour l\'e-mailing',
-      icon: Mail,
+      icon: BookUser,
       color: 'from-cyan-500 to-cyan-600',
       link: '/commercial/contacts-email',
     },

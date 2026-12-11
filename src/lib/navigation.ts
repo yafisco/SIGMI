@@ -30,7 +30,7 @@ import {
   Building2,
   Bell,
   CheckSquare,
-  Database,
+  BookUser,
 } from 'lucide-react';
 import type { AppRole } from '@/types';
 
@@ -93,7 +93,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: '/opportunites', label: 'Opportunités', icon: Briefcase, roles: ['direction_generale', 'commercial', 'responsable_pole'] },
       { href: '/commercial/demandes-agrement', label: 'Demandes d\'agrément', icon: FileCheck, roles: ['direction_generale', 'commercial', 'responsable_pole'] },
       { href: '/commercial/modeles-emails', label: 'Modèles d\'e-mails', icon: Mail, roles: ['direction_generale', 'commercial'] },
-      { href: '/commercial/contacts-email', label: 'Base e-mails', icon: Database, roles: ['direction_generale', 'commercial', 'back_office'] },
+      { href: '/commercial/contacts-email', label: 'Contacts e-mail', icon: BookUser, roles: ['direction_generale', 'commercial', 'back_office'] },
     ],
   },
   {

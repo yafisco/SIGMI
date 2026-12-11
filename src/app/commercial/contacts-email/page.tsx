@@ -157,7 +157,7 @@ export default function ContactsEmailPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <PageHeader
-        title="Base de contacts e-mails"
+        title="Contacts e-mail"
         description="Gérez votre base de contacts pour les campagnes d'e-mailing"
         backHref="/commercial"
         extraAction={
