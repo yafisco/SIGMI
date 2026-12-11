@@ -73,6 +73,16 @@ export default function EditDemandeAgrementPage() {
         ? `${formData.reference} - ${formData.libelle}`
         : formData.libelle;
 
+      console.log('Update demande agrément:', {
+        id: params.id,
+        client_id: formData.client_id,
+        pole: formData.pole,
+        libelle: libelleFinal,
+        decision: formData.contenu,
+        statut: formData.statut,
+        destinataire: formData.destinataire,
+      });
+
       const { error } = await supabase
         .from('demandes_agrement')
         .update({
@@ -85,10 +95,15 @@ export default function EditDemandeAgrementPage() {
         })
         .eq('id', params.id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Erreur Supabase:', error);
+        throw error;
+      }
       router.push(`/commercial/demandes-agrement/${params.id}`);
     } catch (err) {
-      setError(errorMessage(err, 'Erreur lors de la modification de la demande'));
+      console.error('Erreur complète:', err);
+      const message = err && typeof err === 'object' && 'message' in err ? String(err.message) : 'Erreur inconnue';
+      setError(message);
       setLoading(false);
     }
   };
