@@ -162,7 +162,7 @@ export default function DemandeAgrementDetailPage() {
       title: 'Mettre à jour le statut',
       input: 'select',
       inputOptions: {
-        soumise: 'Soumise',
+        soumise: 'soumise',
         en_examen: 'En examen',
         approuvee: 'Approuvée',
         refusee: 'Refusée',

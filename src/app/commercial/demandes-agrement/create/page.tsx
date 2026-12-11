@@ -116,7 +116,7 @@ export default function CreateDemandeAgrementPage() {
         cc: formData.cc,
         client_id: formData.client_id,
         decision: formData.contenu,
-        statut: 'Soumise',
+        statut: 'soumise',
       });
 
       if (error) throw error;
