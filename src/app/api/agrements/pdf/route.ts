@@ -71,15 +71,20 @@ export async function GET(request: NextRequest) {
       .eq('id', demande.client_id)
       .single();
 
+    // Extraire la référence et l'objet du libellé (format: "REF - OBJET" ou juste "OBJET")
+    const libelleParts = demande.libelle.split(' - ');
+    const reference = libelleParts.length > 1 ? libelleParts[0] : await genererReference();
+    const objet = libelleParts.length > 1 ? libelleParts.slice(1).join(' - ') : demande.libelle;
+
     // Construire l'objet AgrementPdfData
     const data: AgrementPdfData = {
-      reference: await genererReference(),
+      reference: reference,
       destinataire: [
         'Monsieur le Directeur Général',
         ...(client?.structure ? [`de ${client.structure}`] : []),
         ...(client?.ville ? [client.ville] : []),
       ],
-      objet: demande.libelle || '',
+      objet: objet || '',
       date: formaterDateFrancais(new Date(demande.created_at)),
       formuleAppel: 'Monsieur le Directeur Général,',
       paragraphes: (demande.decision || '').split('\n\n').filter((p: string) => p.trim()),
