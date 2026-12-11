@@ -9,7 +9,6 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Swal from 'sweetalert2';
 import { SWEETALERT_CONFIG } from '@/lib/constants';
-import { createPDFWithTemplate, addCenteredTitle, addPagination, PDF_TEMPLATES } from '@/lib/pdf/pdfLayout';
 import { emailService } from '@/lib/services/emailService';
 
 interface DemandeAgrement {
@@ -111,91 +110,21 @@ export default function DemandesAgrementPage() {
 
   const handleDownloadPDF = async (demande: DemandeAgrement) => {
     try {
-      const { doc, template } = await createPDFWithTemplate('portrait');
-
-      const margin = template.marges.gauche;
-      let yPos = template.marges.haut;
-
-      // Espace entre l'en-tête et le corps du document
-      yPos += 10;
-
-      // Référence et destinataire
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(60, 60, 60);
-
-      const libelleParts = demande.libelle.split(' - ');
-      const reference = libelleParts.length > 1 ? libelleParts[0] : '';
-      const objet = libelleParts.length > 1 ? libelleParts.slice(1).join(' - ') : demande.libelle;
-
-      if (reference) {
-        doc.text(`Réf.: ${reference}`, margin, yPos);
-        yPos += 10;
+      const response = await fetch(`/api/agrements/pdf?id=${demande.id}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Erreur génération PDF');
       }
 
-      if (demande.destinataire) {
-        doc.text(`Destinataire: ${demande.destinataire}`, margin, yPos);
-        yPos += 10;
-      }
-
-      // OBJET souligné et en gras
-      if (objet) {
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(0, 0, 0);
-        doc.text(`Objet: ${objet}`, margin, yPos);
-        // Souligner
-        const textWidth = doc.getTextWidth(`Objet: ${objet}`);
-        doc.line(margin, yPos + 1, margin + textWidth, yPos + 1);
-        yPos += 15;
-      }
-
-      // Contenu - espacement augmenté et utilisation de toute la largeur
-      if (demande.decision) {
-        doc.setFontSize(11);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(50, 50, 50);
-        const pageWidth = doc.internal.pageSize.getWidth();
-        const contentWidth = pageWidth - margin - template.marges.droite;
-        const contenuLines = doc.splitTextToSize(demande.decision, contentWidth);
-        
-        // Ajouter un paragraphe vide avant le contenu pour aérer
-        yPos += 5;
-        
-        contenuLines.forEach((line: string) => {
-          doc.text(line, margin, yPos);
-          yPos += 7; // Espacement entre lignes
-        });
-        
-        // Ajouter un paragraphe vide après le contenu
-        yPos += 10;
-      }
-
-      // Formule de politesse - ajouter à la fin du document
-      const pageCount = doc.internal.pages.length - 1; // jsPDF pages array includes a dummy first page
-      
-      // S'assurer qu'on est sur la dernière page
-      doc.setPage(pageCount);
-      const pageHeight = doc.internal.pageSize.getHeight();
-      
-      // Vérifier s'il y a assez d'espace pour la formule de politesse
-      if (yPos > pageHeight - 60) {
-        doc.addPage();
-        yPos = template.marges.haut;
-      }
-      
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(0, 0, 0);
-      doc.text('Dans l\'attente de votre réponse favorable, nous vous prions d\'agréer, Monsieur, l\'expression de nos salutations distinguées.', margin, pageHeight - 50);
-
-      // Pagination sur toutes les pages (footer en bas)
-      const totalPages = doc.internal.pages.length - 1;
-      for (let i = 1; i <= totalPages; i++) {
-        doc.setPage(i);
-        addPagination(doc, i, totalPages, template);
-      }
-
-      doc.save(`Demande_Agrement_${demande.libelle}.pdf`);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Demande_Agrement_${demande.libelle}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
       await Swal.fire({
         title: 'Succès !',
@@ -204,10 +133,10 @@ export default function DemandesAgrementPage() {
         confirmButtonColor: SWEETALERT_CONFIG.successButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
       });
-    } catch (error) {
+    } catch (error: any) {
       await Swal.fire({
         title: 'Erreur',
-        text: 'Erreur lors du téléchargement',
+        text: error.message || 'Erreur lors du téléchargement',
         icon: 'error',
         confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
         customClass: SWEETALERT_CONFIG.customClass,
