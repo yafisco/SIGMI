@@ -134,13 +134,29 @@ export default function DemandesAgrementPage() {
         customClass: SWEETALERT_CONFIG.customClass,
       });
     } catch (error: any) {
-      await Swal.fire({
-        title: 'Erreur',
-        text: error.message || 'Erreur lors du téléchargement',
-        icon: 'error',
-        confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
-        customClass: SWEETALERT_CONFIG.customClass,
-      });
+      const errorMessage = error.message || 'Erreur lors du téléchargement';
+      const hasPlaceholder = errorMessage.includes('n\'a pas été remplacé');
+
+      if (hasPlaceholder) {
+        await Swal.fire({
+          title: 'Document incomplet',
+          html: `
+            <p class="text-left mb-4">${errorMessage}</p>
+            <p class="text-left"><strong>Solution :</strong> Modifiez la demande pour remplacer tous les champs entre crochets [ ] par du texte réel.</p>
+          `,
+          icon: 'warning',
+          confirmButtonColor: SWEETALERT_CONFIG.confirmButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+      } else {
+        await Swal.fire({
+          title: 'Erreur',
+          text: errorMessage,
+          icon: 'error',
+          confirmButtonColor: SWEETALERT_CONFIG.errorButtonColor,
+          customClass: SWEETALERT_CONFIG.customClass,
+        });
+      }
     }
   };
 
