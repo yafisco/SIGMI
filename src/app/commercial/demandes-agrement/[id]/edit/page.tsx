@@ -41,7 +41,7 @@ export default function EditDemandeAgrementPage() {
 
         setFormData({
           reference,
-          destinataire: '',
+          destinataire: demandeData.data.destinataire || '',
           client_id: demandeData.data.client_id,
           pole: demandeData.data.pole,
           libelle,
@@ -81,6 +81,7 @@ export default function EditDemandeAgrementPage() {
           libelle: libelleFinal,
           decision: formData.contenu,
           statut: formData.statut,
+          destinataire: formData.destinataire,
         })
         .eq('id', params.id);
 
